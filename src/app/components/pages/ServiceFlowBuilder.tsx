@@ -1,6 +1,6 @@
+import { useDeleteConfirmation } from "../useDeleteConfirmation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { usePagination } from "../../lib/usePagination";
-import { ListPagination } from "../ListPagination";
+
 import { Link } from "react-router";
 import { useOrganization } from "@frontend/contexts/OrganizationContext";
 import {
@@ -10,6 +10,17 @@ import {
   uploadServiceFlowWelcomeMedia,
 } from "@frontend/lib/api/serviceFlows";
 import { useApp, type ServiceFlowSegmentKind } from "../../contexts/AppContext";
+import { cn } from "../../lib/utils";
+import {
+  filterAndSortFlows,
+  moveSegment,
+} from "../../lib/serviceFlowBuilderUtils";
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+} from "../ui/dropdown-menu";
 import { buildLiveUrl } from "../../lib/liveStateSync";
 import { DndProvider, useDrag, useDrop } from "react-dnd";
 import { HTML5Backend } from "react-dnd-html5-backend";
@@ -18,16 +29,29 @@ import {
   GripVertical,
   Plus,
   Trash2,
-  Save,
   Copy,
-  Radio,
   Pencil,
+  Search,
+  Play,
+  ArrowUp,
+  ArrowDown,
+  MoreHorizontal,
+  Music,
+  Megaphone,
+  Flag,
+  Image as ImageIcon,
+  Timer,
+  Layers,
+  FolderOpen,
+  Upload,
+  ChevronDown,
+  X,
+  AlertCircle,
 } from "lucide-react";
 import { Button } from "../ui/button";
+import { AssetPicker } from "../assets/AssetPicker";
 import { Input } from "../ui/input";
 import { Textarea } from "../ui/textarea";
-import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
-import { Badge } from "../ui/badge";
 import {
   Dialog,
   DialogContent,
@@ -90,31 +114,27 @@ function createSegment(partial?: Partial<EditableSegment>): EditableSegment {
   };
 }
 
-interface DraggableSegmentProps {
+interface SegmentDetailsProps {
   segment: EditableSegment;
-  index: number;
-  onMove: (dragIndex: number, hoverIndex: number) => void;
   onChange: (clientId: string, patch: Partial<EditableSegment>) => void;
   onRemove: (clientId: string) => void;
-  setlists: { id: string; name: string }[];
+  setlists: { id: string; name: string; songs: string[] }[];
   announcements: { id: string; title: string }[];
   songs: { id: string; title: string; artist: string }[];
   organizationId: string | null;
 }
 
-function DraggableSegment({
+function SegmentDetails({
   segment,
-  index,
-  onMove,
   onChange,
   onRemove,
   setlists,
   announcements,
   songs,
   organizationId,
-}: DraggableSegmentProps) {
-  const [isUploadingWelcomeMedia, setIsUploadingWelcomeMedia] =
-    useState(false);
+}: SegmentDetailsProps) {
+  const [isUploadingWelcomeMedia, setIsUploadingWelcomeMedia] = useState(false);
+  const [assetPickerOpen, setAssetPickerOpen] = useState(false);
   const welcomeMediaFileInputRef = useRef<HTMLInputElement>(null);
 
   const handleWelcomeMediaFileSelected = async (
@@ -146,24 +166,6 @@ function DraggableSegment({
       setIsUploadingWelcomeMedia(false);
     }
   };
-  const [{ isDragging }, drag] = useDrag({
-    type: "SEGMENT",
-    item: { index },
-    collect: (monitor) => ({
-      isDragging: monitor.isDragging(),
-    }),
-  });
-
-  const [, drop] = useDrop({
-    accept: "SEGMENT",
-    hover: (item: { index: number }) => {
-      if (item.index !== index) {
-        onMove(item.index, index);
-        item.index = index;
-      }
-    },
-  });
-
   const toggleAnnouncement = (announcementId: string, checked: boolean) => {
     const current = segment.announcementIds;
     const next = checked
@@ -173,80 +175,57 @@ function DraggableSegment({
   };
 
   return (
-    <div
-      ref={(node) => {
-        drag(drop(node));
-      }}
-      className={`rounded-lg border bg-card p-4 space-y-3 ${
-        isDragging ? "opacity-50" : ""
-      }`}
-    >
-      <div className="flex items-start gap-3">
-        <GripVertical className="w-5 h-5 text-muted-foreground mt-2 cursor-move" />
-        <div className="flex-1 grid gap-3 md:grid-cols-2">
-          <div className="space-y-2">
-            <Label>Label</Label>
-            <Input
-              value={segment.label}
-              onChange={(e) =>
-                onChange(segment.clientId, { label: e.target.value })
-              }
-            />
-          </div>
-          <div className="space-y-2">
-            <Label>Kind</Label>
-            <Select
-              value={segment.kind}
-              onValueChange={(value: ServiceFlowSegmentKind) =>
-                onChange(segment.clientId, {
-                  kind: value,
-                  setlistId: value === "music" ? segment.setlistId : "",
-                  announcementIds:
-                    value === "announcements" ? segment.announcementIds : [],
-                  songId: value === "song" ? segment.songId : "",
-                  welcomeMediaUrl:
-                    value === "welcome" ? segment.welcomeMediaUrl : "",
-                })
-              }
-            >
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="cue">Cue (notes only)</SelectItem>
-                <SelectItem value="music">Music (setlist)</SelectItem>
-                <SelectItem value="song">Song (single)</SelectItem>
-                <SelectItem value="announcements">Announcements</SelectItem>
-                <SelectItem value="welcome">Welcome media</SelectItem>
-                <SelectItem value="countdown">Countdown</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
+    <div className="space-y-4">
+      <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_180px]">
+        <div className="space-y-1.5">
+          <Label className="text-xs" htmlFor="segment-title">
+            Segment title
+          </Label>
+          <Input
+            className="h-9 text-sm"
+            id="segment-title"
+            value={segment.label}
+            onChange={(e) =>
+              onChange(segment.clientId, { label: e.target.value })
+            }
+          />
         </div>
-        <Button
-          variant="ghost"
-          size="icon"
-          onClick={() => onRemove(segment.clientId)}
-        >
-          <Trash2 className="w-4 h-4" />
-        </Button>
-      </div>
-
-      <div className="space-y-2">
-        <Label>Operator notes</Label>
-        <Textarea
-          rows={2}
-          value={segment.notes}
-          onChange={(e) =>
-            onChange(segment.clientId, { notes: e.target.value })
-          }
-          placeholder="Private cues for the operator"
-        />
+        <div className="space-y-2">
+          <Label className="text-xs" htmlFor="segment-kind">
+            Segment type
+          </Label>
+          <Select
+            value={segment.kind}
+            onValueChange={(value: ServiceFlowSegmentKind) =>
+              onChange(segment.clientId, {
+                kind: value,
+                setlistId: value === "music" ? segment.setlistId : "",
+                announcementIds:
+                  value === "announcements" ? segment.announcementIds : [],
+                songId: value === "song" ? segment.songId : "",
+                welcomeMediaUrl:
+                  value === "welcome" ? segment.welcomeMediaUrl : "",
+              })
+            }
+          >
+            <SelectTrigger className="h-9 w-full text-sm" id="segment-kind">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="cue">Custom</SelectItem>
+              <SelectItem value="music">Setlist</SelectItem>
+              <SelectItem value="song">Song</SelectItem>
+              <SelectItem value="announcements">Announcements</SelectItem>
+              <SelectItem value="welcome">Welcome media</SelectItem>
+              <SelectItem value="countdown">Countdown</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
       </div>
 
       {segment.kind === "music" && (
         <div className="space-y-2">
-          <Label>Setlist</Label>
+          <Label htmlFor="segment-setlist">Linked setlist</Label>
           <Select
             value={segment.setlistId || "none"}
             onValueChange={(value) =>
@@ -255,7 +234,7 @@ function DraggableSegment({
               })
             }
           >
-            <SelectTrigger>
+            <SelectTrigger id="segment-setlist">
               <SelectValue placeholder="Select setlist" />
             </SelectTrigger>
             <SelectContent>
@@ -348,60 +327,143 @@ function DraggableSegment({
       )}
 
       {segment.kind === "welcome" && (
-        <div className="space-y-2">
-          <Label>Welcome media (image or video loop)</Label>
-          {segment.welcomeMediaUrl ? (
-            <div className="relative w-full max-w-xs aspect-video overflow-hidden rounded-md border bg-black">
-              {segment.welcomeMediaType === "video" ? (
-                <video
-                  key={segment.welcomeMediaUrl}
-                  src={segment.welcomeMediaUrl}
-                  muted
-                  loop
-                  autoPlay
-                  playsInline
-                  className="w-full h-full object-cover"
-                />
-              ) : (
-                <img
-                  src={segment.welcomeMediaUrl}
-                  alt=""
-                  className="w-full h-full object-cover"
-                />
-              )}
-            </div>
-          ) : null}
-          <div className="flex gap-2">
-            <Input
-              value={segment.welcomeMediaUrl}
-              onChange={(e) =>
-                onChange(segment.clientId, { welcomeMediaUrl: e.target.value })
-              }
-              placeholder="https://your-cdn.com/welcome.mp4"
-            />
-            <Select
-              value={segment.welcomeMediaType}
-              onValueChange={(value: "image" | "video") =>
-                onChange(segment.clientId, { welcomeMediaType: value })
-              }
-            >
-              <SelectTrigger className="w-28">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="image">Image</SelectItem>
-                <SelectItem value="video">Video</SelectItem>
-              </SelectContent>
-            </Select>
+        <section
+          className="overflow-hidden rounded-xl border bg-card/60"
+          aria-label="Welcome media"
+        >
+          <div className="flex items-center justify-between gap-2 border-b px-3 py-2.5">
+            <h3 className="text-xs font-semibold">Presentation media</h3>
+            <span className="text-[11px] text-muted-foreground">
+              Image or looping video
+            </span>
+          </div>
+          <div className="relative flex aspect-video max-h-56 w-full items-center justify-center overflow-hidden bg-black/95">
+            {segment.welcomeMediaUrl ? (
+              <>
+                {segment.welcomeMediaType === "video" ? (
+                  <video
+                    key={segment.welcomeMediaUrl}
+                    src={segment.welcomeMediaUrl}
+                    muted
+                    loop
+                    autoPlay
+                    playsInline
+                    controls
+                    className="size-full object-contain"
+                  />
+                ) : (
+                  <img
+                    src={segment.welcomeMediaUrl}
+                    alt="Selected welcome media"
+                    className="size-full object-contain"
+                  />
+                )}
+                <span className="pointer-events-none absolute left-3 top-3 rounded-md bg-black/65 px-2 py-1 text-[10px] font-medium text-white">
+                  {segment.welcomeMediaType === "video" ? "VIDEO" : "IMAGE"}
+                </span>
+              </>
+            ) : (
+              <div className="space-y-2 p-5 text-center text-white/60">
+                <ImageIcon className="mx-auto size-7" />
+                <p className="text-xs">Choose media for this segment</p>
+              </div>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-2 p-3">
             <Button
               type="button"
-              variant="outline"
-              onClick={() => welcomeMediaFileInputRef.current?.click()}
-              disabled={isUploadingWelcomeMedia}
+              size="sm"
+              className="h-8 gap-1.5 text-xs"
+              disabled={isUploadingWelcomeMedia || !organizationId}
+              onClick={() => setAssetPickerOpen(true)}
             >
-              {isUploadingWelcomeMedia ? "Uploading..." : "Upload"}
+              <FolderOpen className="size-3.5" />
+              {segment.welcomeMediaUrl
+                ? "Replace from library"
+                : "Choose from library"}
             </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="h-8 gap-1.5 text-xs"
+              onClick={() => welcomeMediaFileInputRef.current?.click()}
+              disabled={isUploadingWelcomeMedia || !organizationId}
+            >
+              <Upload className="size-3.5" />
+              {isUploadingWelcomeMedia ? "Uploading…" : "Upload new"}
+            </Button>
+            {segment.welcomeMediaUrl && (
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                className="ml-auto h-8 px-2 text-xs text-muted-foreground"
+                disabled={isUploadingWelcomeMedia}
+                onClick={() =>
+                  onChange(segment.clientId, {
+                    welcomeMediaUrl: "",
+                    welcomeMediaType: "image",
+                  })
+                }
+              >
+                Remove
+              </Button>
+            )}
           </div>
+          <details className="group border-t px-3 py-2.5">
+            <summary className="flex cursor-pointer list-none items-center justify-between text-xs text-muted-foreground [&::-webkit-details-marker]:hidden">
+              External URL & media type
+              <ChevronDown className="size-3.5 transition-transform group-open:rotate-180" />
+            </summary>
+            <div className="mt-3 flex flex-wrap items-end gap-2">
+              <div className="min-w-0 flex-1 space-y-1.5">
+                <Label htmlFor="welcome-media-url" className="text-xs">
+                  Media URL
+                </Label>
+                <Input
+                  id="welcome-media-url"
+                  className="h-8 text-xs"
+                  value={segment.welcomeMediaUrl}
+                  onChange={(event) =>
+                    onChange(segment.clientId, {
+                      welcomeMediaUrl: event.target.value,
+                    })
+                  }
+                  placeholder="https://example.com/welcome.mp4"
+                />
+              </div>
+              <Select
+                value={segment.welcomeMediaType}
+                onValueChange={(value: "image" | "video") =>
+                  onChange(segment.clientId, { welcomeMediaType: value })
+                }
+              >
+                <SelectTrigger
+                  aria-label="Welcome media type"
+                  className="h-8 w-24 text-xs"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="image">Image</SelectItem>
+                  <SelectItem value="video">Video</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </details>
+          <AssetPicker
+            open={assetPickerOpen}
+            onOpenChange={setAssetPickerOpen}
+            organizationId={organizationId}
+            currentUrl={segment.welcomeMediaUrl}
+            onSelect={(asset) =>
+              onChange(segment.clientId, {
+                welcomeMediaUrl: asset.url,
+                welcomeMediaType: asset.type,
+              })
+            }
+          />
           <input
             ref={welcomeMediaFileInputRef}
             type="file"
@@ -409,7 +471,7 @@ function DraggableSegment({
             className="hidden"
             onChange={handleWelcomeMediaFileSelected}
           />
-        </div>
+        </section>
       )}
 
       {segment.kind === "countdown" && (
@@ -446,6 +508,329 @@ function DraggableSegment({
           </p>
         </div>
       )}
+      {segment.kind === "music" && segment.setlistId && (
+        <div className="rounded-xl border bg-primary/5 p-4">
+          <h3 className="mb-3 text-lg font-bold">Setlist preview</h3>
+          <div className="divide-y rounded-lg border bg-card px-3">
+            {(
+              setlists.find((list) => list.id === segment.setlistId)?.songs ??
+              []
+            )
+              .map((id) => songs.find((song) => song.id === id))
+              .filter((song): song is NonNullable<typeof song> => Boolean(song))
+              .map((song) => (
+                <div
+                  key={song.id}
+                  className="flex items-center gap-3 py-3 text-sm"
+                >
+                  <Music className="size-4 shrink-0" />
+                  {song.title}
+                </div>
+              ))}
+            {!setlists.find((list) => list.id === segment.setlistId)?.songs
+              ?.length && (
+              <p className="py-3 text-sm text-muted-foreground">
+                This setlist has no songs yet.
+              </p>
+            )}
+          </div>
+        </div>
+      )}
+      <details
+        className="group rounded-lg border px-3 py-2.5"
+        open={segment.notes ? true : undefined}
+      >
+        <summary className="flex cursor-pointer list-none items-center justify-between text-xs font-medium [&::-webkit-details-marker]:hidden">
+          Operator notes
+          <span className="ml-auto mr-2 text-[10px] font-normal text-muted-foreground">
+            Private
+          </span>
+          <ChevronDown className="size-3.5 text-muted-foreground transition-transform group-open:rotate-180" />
+        </summary>
+        <Label htmlFor="segment-notes" className="sr-only">
+          Operator notes
+        </Label>
+        <Textarea
+          id="segment-notes"
+          rows={2}
+          className="mt-3 min-h-16 text-xs"
+          value={segment.notes}
+          onChange={(event) =>
+            onChange(segment.clientId, { notes: event.target.value })
+          }
+          placeholder="Add a reminder for the operator…"
+        />
+      </details>
+    </div>
+  );
+}
+
+const segmentKinds = {
+  cue: { label: "Custom", icon: Flag },
+  music: { label: "Setlist", icon: Music },
+  song: { label: "Song", icon: Music },
+  announcements: { label: "Announcements", icon: Megaphone },
+  welcome: { label: "Welcome media", icon: ImageIcon },
+  countdown: { label: "Countdown", icon: Timer },
+};
+
+function SegmentOrderRow({
+  segment,
+  index,
+  count,
+  selected,
+  onSelect,
+  onMove,
+  onRemove,
+  children,
+}: {
+  children?: React.ReactNode;
+  segment: EditableSegment;
+  index: number;
+  count: number;
+  selected: boolean;
+  onSelect: () => void;
+  onMove: (from: number, to: number) => void;
+  onRemove: () => void;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [{ isDragging }, drag, preview] = useDrag({
+    type: "SEGMENT",
+    item: { index },
+    collect: (monitor) => ({ isDragging: monitor.isDragging() }),
+  });
+  const [, drop] = useDrop({
+    accept: "SEGMENT",
+    hover: (item: { index: number }) => {
+      if (item.index !== index) {
+        onMove(item.index, index);
+        item.index = index;
+      }
+    },
+  });
+  preview(drop(ref));
+  const Icon = segmentKinds[segment.kind].icon;
+  return (
+    <div
+      ref={ref}
+      className={cn(
+        "flex flex-wrap items-center gap-2 rounded-xl border bg-card/50 p-3 transition-colors",
+        selected && "border-primary bg-primary/10",
+        isDragging && "opacity-40",
+      )}
+    >
+      <button
+        ref={(node) => {
+          drag(node);
+        }}
+        type="button"
+        aria-label={`Move ${segment.label}; use the segment menu to reorder with keyboard`}
+        className="cursor-grab rounded p-1 text-muted-foreground active:cursor-grabbing"
+      >
+        <GripVertical className="size-5" />
+      </button>
+      <button
+        onClick={onSelect}
+        aria-pressed={selected}
+        className="flex min-w-0 flex-1 items-center gap-3 text-left lg:max-w-56"
+      >
+        <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-sm font-semibold">
+          {index + 1}
+        </span>
+        <span className="hidden size-8 shrink-0 items-center justify-center rounded-xl bg-primary/10 sm:flex">
+          <Icon className="size-5" />
+        </span>
+        <span className="min-w-0">
+          <span className="block break-words text-sm font-bold">
+            {segment.label}
+          </span>
+          <span className="text-xs text-muted-foreground">
+            {segmentKinds[segment.kind].label}
+          </span>
+        </span>
+      </button>
+      <div className="order-last w-full min-w-0 lg:order-none lg:w-auto lg:flex-1 lg:border-l lg:pl-4">
+        {children}
+      </div>
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          aria-label={`Actions for ${segment.label}`}
+          className="rounded-md p-2 hover:bg-accent"
+        >
+          <MoreHorizontal className="size-4" />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem onSelect={onSelect}>
+            <Pencil className="size-4" />
+            Edit segment
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            disabled={index === 0}
+            onSelect={() => onMove(index, index - 1)}
+          >
+            <ArrowUp className="size-4" />
+            Move up
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            disabled={index === count - 1}
+            onSelect={() => onMove(index, index + 1)}
+          >
+            <ArrowDown className="size-4" />
+            Move down
+          </DropdownMenuItem>
+          <DropdownMenuItem variant="destructive" onSelect={onRemove}>
+            <Trash2 className="size-4" />
+            Remove segment
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
+  );
+}
+
+function SegmentAssignment({
+  segment,
+  setlists,
+  songs,
+  announcements,
+  onChange,
+  onManage,
+}: Pick<
+  SegmentDetailsProps,
+  "segment" | "setlists" | "songs" | "announcements" | "onChange"
+> & { onManage: () => void }) {
+  if (segment.kind === "music" || segment.kind === "song") {
+    const music = segment.kind === "music";
+    const value = music ? segment.setlistId : segment.songId;
+    const options = music
+      ? setlists.map((item) => ({ id: item.id, title: item.name }))
+      : songs;
+    const assigned = options.some((item) => item.id === value);
+    return (
+      <div className="flex items-center gap-3">
+        {!assigned && (
+          <AlertCircle className="size-4 shrink-0 text-amber-600 dark:text-amber-400" />
+        )}
+        <Select
+          value={assigned ? value : "none"}
+          onValueChange={(id) =>
+            onChange(
+              segment.clientId,
+              music
+                ? { setlistId: id === "none" ? "" : id }
+                : { songId: id === "none" ? "" : id },
+            )
+          }
+        >
+          <SelectTrigger
+            aria-label={`${music ? "Setlist" : "Song"} for ${segment.label}`}
+            className={cn(
+              "h-9 min-w-0 flex-1 text-xs",
+              !assigned && "border-amber-500/30 bg-amber-500/5",
+            )}
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="none">
+              Choose {music ? "setlist" : "song"}
+            </SelectItem>
+            {options.map((item) => (
+              <SelectItem key={item.id} value={item.id}>
+                {item.title}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        {music && assigned && (
+          <span className="shrink-0 text-xs text-muted-foreground">
+            {setlists.find((item) => item.id === value)?.songs.length ?? 0}{" "}
+            songs
+          </span>
+        )}
+      </div>
+    );
+  }
+  if (segment.kind === "announcements")
+    return (
+      <div className="flex flex-wrap items-center gap-2">
+        {segment.announcementIds.map((id) => (
+          <span
+            key={id}
+            className="flex max-w-full items-center gap-1 rounded-md bg-primary/10 px-2 py-1 text-xs"
+          >
+            <Megaphone className="size-3 shrink-0" />
+            <span className="truncate">
+              {announcements.find((item) => item.id === id)?.title ??
+                "Unavailable announcement"}
+            </span>
+            <button
+              aria-label={`Remove ${announcements.find((item) => item.id === id)?.title ?? "announcement"} from ${segment.label}`}
+              className="rounded p-1 hover:bg-primary/15"
+              onClick={() =>
+                onChange(segment.clientId, {
+                  announcementIds: segment.announcementIds.filter(
+                    (item) => item !== id,
+                  ),
+                })
+              }
+            >
+              <X className="size-3" />
+            </button>
+          </span>
+        ))}
+        {!segment.announcementIds.length && (
+          <span className="text-xs text-muted-foreground">
+            No announcements assigned
+          </span>
+        )}
+        <Button
+          size="sm"
+          variant="outline"
+          className="ml-auto h-8 text-xs"
+          onClick={onManage}
+        >
+          Manage
+        </Button>
+      </div>
+    );
+  return (
+    <div className="flex items-center gap-3">
+      {segment.kind === "welcome" && segment.welcomeMediaUrl && (
+        <div className="aspect-video w-24 shrink-0 overflow-hidden rounded-md border bg-black">
+          {segment.welcomeMediaType === "video" ? (
+            <video
+              src={segment.welcomeMediaUrl}
+              muted
+              preload="metadata"
+              className="size-full object-cover"
+            />
+          ) : (
+            <img
+              src={segment.welcomeMediaUrl}
+              alt="Assigned welcome media"
+              className="size-full object-cover"
+            />
+          )}
+        </div>
+      )}
+      <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
+        {segment.kind === "welcome"
+          ? segment.welcomeMediaUrl
+            ? "Welcome media assigned"
+            : "No media assigned"
+          : segment.kind === "countdown"
+            ? `${segment.countdownValue} ${segment.countdownUnit}`
+            : segment.notes || "Add operator notes"}
+      </span>
+      <Button
+        size="sm"
+        variant="outline"
+        className="h-8 text-xs"
+        onClick={onManage}
+      >
+        {segment.kind === "welcome" ? "Change" : "Configure"}
+      </Button>
     </div>
   );
 }
@@ -469,6 +854,17 @@ export function ServiceFlowBuilder() {
     duplicateServiceFlow,
   } = useApp();
 
+  const loadRequestRef = useRef(0);
+  const autoSelectedOrg = useRef<string | null>(null);
+  const [editorOpen, setEditorOpen] = useState(false);
+  const [selectedSegmentId, setSelectedSegmentId] = useState<string | null>(
+    null,
+  );
+  const [search, setSearch] = useState("");
+  const [baseline, setBaseline] = useState("");
+  const [structureOpen, setStructureOpen] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [sort, setSort] = useState<"updated" | "title">("updated");
   const [editingFlowId, setEditingFlowId] = useState<string | null>(null);
   const [flowTitle, setFlowTitle] = useState("");
   const [flowDescription, setFlowDescription] = useState("");
@@ -479,73 +875,122 @@ export function ServiceFlowBuilder() {
   const [customLabel, setCustomLabel] = useState("");
   const [customKind, setCustomKind] = useState<ServiceFlowSegmentKind>("cue");
 
-  const flowsPagination = usePagination(serviceFlowList, [
-    serviceFlowList.length,
-  ]);
+  const snapshot = JSON.stringify({ flowTitle, flowDescription, segments });
+  const dirty = editorOpen && !isLoadingFlow && snapshot !== baseline;
+  const confirmDiscard = () =>
+    !dirty || window.confirm("Discard unsaved changes to this service flow?");
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+  const filteredFlows = useMemo(
+    () => filterAndSortFlows(serviceFlowList, search, sort),
+    [serviceFlowList, search, sort],
+  );
+  const selectedSegment =
+    segments.find((segment) => segment.clientId === selectedSegmentId) ??
+    segments[0];
 
   const resetBuilder = () => {
+    loadRequestRef.current += 1;
+    setIsLoadingFlow(false);
+    setIsAddDialogOpen(false);
+    setStructureOpen(false);
+    setDetailsOpen(false);
+    setEditorOpen(false);
+    setSelectedSegmentId(null);
     setEditingFlowId(null);
     setFlowTitle("");
     setFlowDescription("");
     setSegments([]);
   };
 
-  const loadFlow = async (flowId: string) => {
-    if (!activeOrganizationId) return;
+  const loadFlow = async (flowId: string, discardConfirmed = false) => {
+    if (!activeOrganizationId || (!discardConfirmed && !confirmDiscard()))
+      return;
 
+    const requestId = ++loadRequestRef.current;
+    setEditingFlowId(flowId);
+    setEditorOpen(true);
+    setSelectedSegmentId(null);
     setIsLoadingFlow(true);
     try {
       const { serviceFlow } = await getServiceFlow(
         activeOrganizationId,
         flowId,
       );
+      if (requestId !== loadRequestRef.current) return;
       setEditingFlowId(serviceFlow.id);
       setFlowTitle(serviceFlow.title);
       setFlowDescription(serviceFlow.description ?? "");
-      setSegments(
-        serviceFlow.segments.map((segment) => {
-          const countdownSeconds = segment.countdownSeconds ?? 300;
-          const useMinutes =
-            countdownSeconds >= 60 && countdownSeconds % 60 === 0;
+      const loadedSegments = serviceFlow.segments.map((segment) => {
+        const countdownSeconds = segment.countdownSeconds ?? 300;
+        const useMinutes =
+          countdownSeconds >= 60 && countdownSeconds % 60 === 0;
 
-          return createSegment({
-            label: segment.label,
-            kind: segment.kind,
-            notes: segment.notes ?? "",
-            setlistId: segment.setlistId ?? "",
-            announcementIds: segment.announcements.map((item) => item.id),
-            songId: segment.songId ?? "",
-            welcomeMediaUrl: segment.welcomeMedia?.url ?? "",
-            welcomeMediaType: segment.welcomeMedia?.type ?? "image",
-            countdownValue: String(
-              useMinutes ? countdownSeconds / 60 : countdownSeconds,
-            ),
-            countdownUnit: useMinutes ? "minutes" : "seconds",
-          });
+        return createSegment({
+          label: segment.label,
+          kind: segment.kind,
+          notes: segment.notes ?? "",
+          setlistId: segment.setlistId ?? "",
+          announcementIds: segment.announcements.map((item) => item.id),
+          songId: segment.songId ?? "",
+          welcomeMediaUrl: segment.welcomeMedia?.url ?? "",
+          welcomeMediaType: segment.welcomeMedia?.type ?? "image",
+          countdownValue: String(
+            useMinutes ? countdownSeconds / 60 : countdownSeconds,
+          ),
+          countdownUnit: useMinutes ? "minutes" : "seconds",
+        });
+      });
+      setSegments(loadedSegments);
+      setBaseline(
+        JSON.stringify({
+          flowTitle: serviceFlow.title,
+          flowDescription: serviceFlow.description ?? "",
+          segments: loadedSegments,
         }),
       );
     } catch (error) {
+      if (requestId !== loadRequestRef.current) return;
+      resetBuilder();
       toast.error(
         error instanceof Error ? error.message : "Failed to load service flow",
       );
     } finally {
-      setIsLoadingFlow(false);
+      if (requestId === loadRequestRef.current) setIsLoadingFlow(false);
     }
   };
 
   useEffect(() => {
-    if (!editingFlowId) return;
-    void loadFlow(editingFlowId);
+    resetBuilder();
+    // Clear the previous organization's draft when switching workspaces.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [editingFlowId, activeOrganizationId]);
+  }, [activeOrganizationId]);
 
-  const handleMoveSegment = (dragIndex: number, hoverIndex: number) => {
-    setSegments((prev) => {
-      const next = [...prev];
-      const [removed] = next.splice(dragIndex, 1);
-      next.splice(hoverIndex, 0, removed);
-      return next;
-    });
+  useEffect(() => {
+    if (
+      !activeOrganizationId ||
+      serviceFlowsLoading ||
+      !serviceFlowList.length ||
+      editorOpen ||
+      autoSelectedOrg.current === activeOrganizationId
+    )
+      return;
+    autoSelectedOrg.current = activeOrganizationId;
+    void loadFlow(
+      filterAndSortFlows(serviceFlowList, "", "updated")[0].id,
+      true,
+    );
+  }, [activeOrganizationId, serviceFlowsLoading, serviceFlowList, editorOpen]);
+
+  const handleMoveSegment = (from: number, to: number) => {
+    setSegments((previous) => moveSegment(previous, from, to));
   };
 
   const handleChangeSegment = (
@@ -569,7 +1014,9 @@ export function ServiceFlowBuilder() {
     label: string;
     kind: ServiceFlowSegmentKind;
   }) => {
-    setSegments((prev) => [...prev, createSegment(preset)]);
+    const segment = createSegment(preset);
+    setSegments((prev) => [...prev, segment]);
+    setSelectedSegmentId(segment.clientId);
     setIsAddDialogOpen(false);
   };
 
@@ -579,10 +1026,12 @@ export function ServiceFlowBuilder() {
       return;
     }
 
-    setSegments((prev) => [
-      ...prev,
-      createSegment({ label: customLabel.trim(), kind: customKind }),
-    ]);
+    const segment = createSegment({
+      label: customLabel.trim(),
+      kind: customKind,
+    });
+    setSegments((prev) => [...prev, segment]);
+    setSelectedSegmentId(segment.clientId);
     setCustomLabel("");
     setCustomKind("cue");
     setIsAddDialogOpen(false);
@@ -592,7 +1041,9 @@ export function ServiceFlowBuilder() {
     segments.map((segment) => {
       const countdownRaw = Number(segment.countdownValue);
       const countdownSeconds =
-        segment.kind === "countdown" && Number.isFinite(countdownRaw) && countdownRaw > 0
+        segment.kind === "countdown" &&
+        Number.isFinite(countdownRaw) &&
+        countdownRaw > 0
           ? Math.round(
               countdownRaw * (segment.countdownUnit === "minutes" ? 60 : 1),
             )
@@ -663,6 +1114,8 @@ export function ServiceFlowBuilder() {
         setEditingFlowId(created.id);
         toast.success("Service flow created");
       }
+      setBaseline(snapshot);
+      setStructureOpen(false);
     } catch (error) {
       toast.error(
         error instanceof Error ? error.message : "Failed to save service flow",
@@ -672,26 +1125,22 @@ export function ServiceFlowBuilder() {
     }
   };
 
-  const handleDelete = async (flowId: string) => {
-    if (!window.confirm("Delete this service flow?")) return;
-
-    try {
-      await deleteServiceFlow(flowId);
-      if (editingFlowId === flowId) resetBuilder();
+  const { requestDelete, dialog: deleteDialog } = useDeleteConfirmation({
+    kind: "service flow",
+    description:
+      "This removes the flow and its segment assignments. Your songs, setlists, and uploaded files will remain available.",
+    onDelete: async (id) => {
+      await deleteServiceFlow(id);
+      if (editingFlowId === id) resetBuilder();
       toast.success("Service flow deleted");
-    } catch (error) {
-      toast.error(
-        error instanceof Error
-          ? error.message
-          : "Failed to delete service flow",
-      );
-    }
-  };
+    },
+  });
 
   const handleDuplicate = async (flowId: string) => {
+    if (!confirmDiscard()) return;
     try {
       const duplicated = await duplicateServiceFlow(flowId);
-      await loadFlow(duplicated.id);
+      await loadFlow(duplicated.id, true);
       toast.success("Service flow duplicated");
     } catch (error) {
       toast.error(
@@ -714,71 +1163,255 @@ export function ServiceFlowBuilder() {
 
   return (
     <DndProvider backend={HTML5Backend}>
-      <div className="p-8 space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <h1 className="text-3xl font-bold flex items-center gap-2">
-              <GitBranch className="w-8 h-8" />
-              Service Flows
-            </h1>
-            <p className="text-muted-foreground mt-1">
-              Build a run-of-show with flexible segments, setlists, and
-              announcements.
-            </p>
-          </div>
-          <Button variant="outline" onClick={resetBuilder}>
-            <Plus className="w-4 h-4 mr-2" />
+      {deleteDialog}
+      <div className="flex min-h-full flex-col gap-4 p-4 md:h-full md:min-h-0 md:p-5">
+        <header className="flex flex-wrap items-center gap-5">
+          <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
+            <GitBranch className="size-7" />
+            Service Flows
+          </h1>
+          <Button
+            size="sm"
+            variant="outline"
+            className="border-primary/40 text-primary"
+            disabled={isSaving}
+            onClick={() => {
+              if (!confirmDiscard()) return;
+              resetBuilder();
+              setBaseline(
+                JSON.stringify({
+                  flowTitle: "",
+                  flowDescription: "",
+                  segments: [],
+                }),
+              );
+              setEditorOpen(true);
+              setStructureOpen(true);
+            }}
+          >
+            <Plus className="size-4" />
             New flow
           </Button>
-        </div>
-
+        </header>
         {(orgLoadError || serviceFlowsError) && (
-          <p className="text-sm text-destructive">
+          <p role="alert" className="text-xs text-destructive">
             {orgLoadError ?? serviceFlowsError}
           </p>
         )}
-
-        <div className="grid gap-6 lg:grid-cols-2">
-          <Card>
-            <CardHeader>
-              <CardTitle>
-                {editingFlowId ? "Edit flow" : "Create flow"}
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              {isLoadingFlow ? (
-                <p className="text-sm text-muted-foreground">Loading flow...</p>
+        <div className="grid min-h-0 flex-1 gap-3 md:grid-cols-[240px_minmax(0,1fr)] xl:grid-cols-[260px_minmax(0,1fr)]">
+          <aside
+            className="flex min-h-0 flex-col rounded-xl border bg-card/60 p-3"
+            aria-label="Saved flows"
+          >
+            <h2 className="mb-3 text-base font-bold">Saved flows</h2>
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                aria-label="Search flows"
+                placeholder="Search flows…"
+                className="h-9 pl-9 text-xs"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+              />
+            </div>
+            <Select
+              value={sort}
+              onValueChange={(value: "updated" | "title") => setSort(value)}
+            >
+              <SelectTrigger
+                aria-label="Sort flows"
+                className="mt-2 h-8 w-full border-0 bg-transparent text-xs"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="updated">Last updated</SelectItem>
+                <SelectItem value="title">Name (A–Z)</SelectItem>
+              </SelectContent>
+            </Select>
+            <div className="mt-2 min-h-0 flex-1 overflow-y-auto md:max-h-none max-h-48">
+              {serviceFlowsLoading ? (
+                <p role="status" className="py-6 text-xs text-muted-foreground">
+                  Loading flows…
+                </p>
+              ) : !filteredFlows.length ? (
+                <p className="py-6 text-xs text-muted-foreground">
+                  {search
+                    ? "No matching flows."
+                    : "Create your first service flow."}
+                </p>
               ) : (
-                <>
-                  <div className="space-y-2">
-                    <Label>Title</Label>
-                    <Input
-                      value={flowTitle}
-                      onChange={(e) => setFlowTitle(e.target.value)}
-                      placeholder="Sunday Morning"
-                    />
+                filteredFlows.map((flow) => (
+                  <div
+                    key={flow.id}
+                    className={cn(
+                      "flex items-center gap-2 border-b p-2",
+                      editingFlowId === flow.id &&
+                        "rounded-lg border-transparent bg-primary/10",
+                    )}
+                  >
+                    <button
+                      disabled={isSaving}
+                      onClick={() => void loadFlow(flow.id)}
+                      aria-pressed={editingFlowId === flow.id}
+                      className="flex min-w-0 flex-1 items-center gap-3 text-left"
+                    >
+                      <Layers
+                        className={cn(
+                          "size-4 shrink-0",
+                          editingFlowId === flow.id
+                            ? "text-primary"
+                            : "text-muted-foreground",
+                        )}
+                      />
+                      <span className="min-w-0">
+                        <span className="block text-xs font-semibold">
+                          {flow.title}
+                        </span>
+                        <span className="mt-1 block text-[11px] text-muted-foreground">
+                          {flow.segmentCount} segments
+                        </span>
+                      </span>
+                    </button>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger
+                        disabled={isSaving}
+                        aria-label={`Actions for ${flow.title}`}
+                        className="rounded p-1 hover:bg-accent"
+                      >
+                        <MoreHorizontal className="size-4" />
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem
+                          onSelect={() => void handleDuplicate(flow.id)}
+                        >
+                          <Copy className="size-4" />
+                          Duplicate
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          variant="destructive"
+                          onSelect={() => requestDelete(flow.id, flow.title)}
+                        >
+                          <Trash2 className="size-4" />
+                          Delete
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
                   </div>
-                  <div className="space-y-2">
-                    <Label>Description</Label>
-                    <Textarea
-                      rows={2}
-                      value={flowDescription}
-                      onChange={(e) => setFlowDescription(e.target.value)}
-                      placeholder="Optional notes about this flow"
-                    />
+                ))
+              )}
+            </div>
+          </aside>
+          <section
+            className="flex min-h-0 min-w-0 flex-col rounded-xl border bg-card/60"
+            aria-label="Flow workspace"
+          >
+            {!editorOpen ? (
+              <div className="flex flex-1 flex-col items-center justify-center p-8 text-center">
+                <Layers className="mb-3 size-8 text-primary" />
+                <h2 className="text-base font-bold">Select a service flow</h2>
+                <p className="mt-2 text-xs text-muted-foreground">
+                  Choose a saved flow to assign content, or create a new flow.
+                </p>
+              </div>
+            ) : (
+              <>
+                <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b p-4">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <Layers className="size-6 shrink-0 text-primary" />
+                    <div className="min-w-0">
+                      <h2 className="break-words text-lg font-bold">
+                        {flowTitle || "Untitled flow"}
+                      </h2>
+                      <p className="text-xs text-muted-foreground">
+                        {segments.length} segments
+                      </p>
+                    </div>
                   </div>
-
-                  <div className="flex items-center justify-between">
-                    <Label>Segments</Label>
+                  <div className="flex gap-2">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={isLoadingFlow || isSaving}
+                      onClick={() => setStructureOpen(true)}
+                    >
+                      <Pencil className="size-3.5" />
+                      Edit structure
+                    </Button>
+                    {editingFlowId && (
+                      <Button
+                        size="sm"
+                        asChild
+                        disabled={dirty || isLoadingFlow || isSaving}
+                      >
+                        <Link
+                          to={buildLiveUrl({ serviceFlowId: editingFlowId })}
+                          aria-disabled={dirty || isLoadingFlow || isSaving}
+                          onClick={(event) => {
+                            if (dirty || isLoadingFlow || isSaving)
+                              event.preventDefault();
+                          }}
+                        >
+                          <Play className="size-3.5 fill-current" />
+                          Use in Live
+                        </Link>
+                      </Button>
+                    )}
+                  </div>
+                </header>
+                {isLoadingFlow ? (
+                  <p
+                    role="status"
+                    className="p-6 text-sm text-muted-foreground"
+                  >
+                    Loading service flow…
+                  </p>
+                ) : (
+                  <fieldset
+                    disabled={isSaving}
+                    className="min-h-0 min-w-0 flex-1 space-y-2 overflow-y-auto p-3 disabled:opacity-60"
+                  >
+                    {segments.map((segment, index) => (
+                      <SegmentOrderRow
+                        key={segment.clientId}
+                        segment={segment}
+                        index={index}
+                        count={segments.length}
+                        selected={false}
+                        onSelect={() => {
+                          setSelectedSegmentId(segment.clientId);
+                          setDetailsOpen(true);
+                        }}
+                        onMove={handleMoveSegment}
+                        onRemove={() => handleRemoveSegment(segment.clientId)}
+                      >
+                        <SegmentAssignment
+                          segment={segment}
+                          setlists={setlists}
+                          songs={songs}
+                          announcements={announcements}
+                          onChange={handleChangeSegment}
+                          onManage={() => {
+                            setSelectedSegmentId(segment.clientId);
+                            setDetailsOpen(true);
+                          }}
+                        />
+                      </SegmentOrderRow>
+                    ))}
+                    {!segments.length && (
+                      <p className="rounded-lg border border-dashed p-8 text-center text-xs text-muted-foreground">
+                        Add segments to build your service order.
+                      </p>
+                    )}
                     <Dialog
                       open={isAddDialogOpen}
                       onOpenChange={setIsAddDialogOpen}
                     >
                       <DialogTrigger asChild>
-                        <Button size="sm" variant="outline">
+                        <button className="inline-flex h-8 items-center gap-1 rounded-lg border border-primary/40 px-3 text-xs font-medium text-primary hover:bg-primary/5">
                           <Plus className="w-4 h-4 mr-1" />
                           Add segment
-                        </Button>
+                        </button>
                       </DialogTrigger>
                       <DialogContent>
                         <DialogHeader>
@@ -844,142 +1477,132 @@ export function ServiceFlowBuilder() {
                         </div>
                       </DialogContent>
                     </Dialog>
-                  </div>
-
-                  {segments.length === 0 ? (
-                    <p className="text-sm text-muted-foreground">
-                      No segments yet. Add opening prayer, P&amp;W,
-                      announcements, or any custom segment.
-                    </p>
-                  ) : (
-                    <div className="space-y-3">
-                      {segments.map((segment, index) => (
-                        <DraggableSegment
-                          key={segment.clientId}
-                          segment={segment}
-                          index={index}
-                          onMove={handleMoveSegment}
-                          onChange={handleChangeSegment}
-                          onRemove={handleRemoveSegment}
-                          setlists={setlists.map((s) => ({
-                            id: s.id,
-                            name: s.name,
-                          }))}
-                          announcements={announcements.map((a) => ({
-                            id: a.id,
-                            title: a.title,
-                          }))}
-                          songs={songs.map((s) => ({
-                            id: s.id,
-                            title: s.title,
-                            artist: s.artist,
-                          }))}
-                          organizationId={activeOrganizationId}
-                        />
-                      ))}
-                    </div>
-                  )}
-
-                  <Button
-                    className="w-full"
-                    onClick={handleSave}
-                    disabled={isSaving}
+                  </fieldset>
+                )}
+                <footer className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t p-3">
+                  <p
+                    role="status"
+                    className={cn(
+                      "rounded-lg px-3 py-2 text-xs",
+                      dirty
+                        ? "bg-amber-500/10 text-amber-800 dark:text-amber-300"
+                        : "text-muted-foreground",
+                    )}
                   >
-                    <Save className="w-4 h-4 mr-2" />
-                    {isSaving ? "Saving..." : "Save flow"}
-                  </Button>
-
-                  {editingFlowId && (
-                    <Button variant="outline" className="w-full" asChild>
-                      <Link to={buildLiveUrl({ serviceFlowId: editingFlowId })}>
-                        <Radio className="w-4 h-4 mr-2" />
-                        Go Live with this flow
-                      </Link>
-                    </Button>
-                  )}
-                </>
-              )}
-            </CardContent>
-          </Card>
-
-          <Card className="lg:order-first">
-            <CardHeader>
-              <CardTitle>Saved flows</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              {serviceFlowsLoading ? (
-                <p className="text-sm text-muted-foreground">Loading...</p>
-              ) : serviceFlowList.length === 0 ? (
-                <p className="text-sm text-muted-foreground">
-                  No service flows yet.
-                </p>
-              ) : (
-                <>
-                  {flowsPagination.paginatedItems.map((flow) => (
-                    <div
-                      key={flow.id}
-                      className="p-4 rounded-lg border flex items-center justify-between gap-3"
+                    {dirty ? "● Unsaved changes" : "All changes saved"}
+                  </p>
+                  <div className="flex gap-2">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={isSaving || isLoadingFlow}
+                      onClick={() => {
+                        if (!confirmDiscard()) return;
+                        if (editingFlowId) {
+                          const saved = JSON.parse(baseline);
+                          setFlowTitle(saved.flowTitle);
+                          setFlowDescription(saved.flowDescription);
+                          setSegments(saved.segments);
+                          setSelectedSegmentId(null);
+                        } else resetBuilder();
+                      }}
                     >
-                      <div>
-                        <p className="font-medium">{flow.title}</p>
-                        <p className="text-sm text-muted-foreground">
-                          {flow.segmentCount} segment
-                          {flow.segmentCount === 1 ? "" : "s"}
-                        </p>
-                        {flow.description && (
-                          <p className="text-xs text-muted-foreground mt-1 line-clamp-2">
-                            {flow.description}
-                          </p>
-                        )}
-                      </div>
-                      <div className="flex flex-wrap gap-1 justify-end">
-                        <Badge variant="secondary">
-                          {flow.segmentCount} steps
-                        </Badge>
-                        <Button
-                          size="icon"
-                          variant="ghost"
-                          onClick={() => setEditingFlowId(flow.id)}
-                        >
-                          <Pencil className="w-4 h-4" />
-                        </Button>
-                        <Button
-                          size="icon"
-                          variant="ghost"
-                          onClick={() => handleDuplicate(flow.id)}
-                        >
-                          <Copy className="w-4 h-4" />
-                        </Button>
-                        <Button
-                          size="icon"
-                          variant="ghost"
-                          onClick={() => handleDelete(flow.id)}
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </Button>
-                        <Button size="sm" variant="outline" asChild>
-                          <Link to={buildLiveUrl({ serviceFlowId: flow.id })}>
-                            <Radio className="w-4 h-4" />
-                          </Link>
-                        </Button>
-                      </div>
-                    </div>
-                  ))}
-                  <ListPagination
-                    page={flowsPagination.page}
-                    totalPages={flowsPagination.totalPages}
-                    totalItems={flowsPagination.totalItems}
-                    rangeStart={flowsPagination.rangeStart}
-                    rangeEnd={flowsPagination.rangeEnd}
-                    pageSize={flowsPagination.pageSize}
-                    onPageChange={flowsPagination.setPage}
-                    onPageSizeChange={flowsPagination.setPageSize}
-                  />
-                </>
-              )}
-            </CardContent>
-          </Card>
+                      Cancel
+                    </Button>
+                    <Button
+                      size="sm"
+                      disabled={!dirty || isLoadingFlow || isSaving}
+                      onClick={handleSave}
+                    >
+                      {isSaving ? "Saving…" : "Save changes"}
+                    </Button>
+                  </div>
+                </footer>
+              </>
+            )}
+          </section>
         </div>
+        <Dialog open={structureOpen} onOpenChange={setStructureOpen}>
+          <DialogContent className="sm:max-w-lg">
+            <DialogHeader>
+              <DialogTitle>Edit flow structure</DialogTitle>
+              <DialogDescription>
+                Update the flow name and description. Add, reorder, or edit
+                segments in the workspace.
+              </DialogDescription>
+            </DialogHeader>
+            <Label htmlFor="flow-title">Title</Label>
+            <Input
+              id="flow-title"
+              value={flowTitle}
+              onChange={(event) => setFlowTitle(event.target.value)}
+            />
+            <Label htmlFor="flow-description">Description</Label>
+            <Input
+              id="flow-description"
+              value={flowDescription}
+              onChange={(event) => setFlowDescription(event.target.value)}
+            />
+            <Button size="sm" onClick={() => setStructureOpen(false)}>
+              Done
+            </Button>
+          </DialogContent>
+        </Dialog>
+        <Dialog open={detailsOpen} onOpenChange={setDetailsOpen}>
+          <DialogContent className="flex max-h-[90dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-lg">
+            <DialogHeader className="shrink-0 border-b px-5 py-4">
+              <DialogTitle className="text-base">Edit segment</DialogTitle>
+              <DialogDescription className="text-xs">
+                Assign content and configure this part of your service.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="min-h-0 overflow-y-auto px-5 py-4">
+              {selectedSegment && (
+                <SegmentDetails
+                  key={selectedSegment.clientId}
+                  segment={selectedSegment}
+                  onChange={handleChangeSegment}
+                  onRemove={(id) => {
+                    handleRemoveSegment(id);
+                    setDetailsOpen(false);
+                  }}
+                  setlists={setlists}
+                  announcements={announcements}
+                  songs={songs}
+                  organizationId={activeOrganizationId}
+                />
+              )}
+            </div>
+            <footer className="flex shrink-0 items-center justify-between gap-3 border-t px-5 py-3">
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                className="h-8 gap-1.5 px-2 text-xs text-destructive hover:text-destructive"
+                onClick={() => {
+                  if (selectedSegment)
+                    handleRemoveSegment(selectedSegment.clientId);
+                  setDetailsOpen(false);
+                }}
+              >
+                <Trash2 className="size-3.5" />
+                Remove segment
+              </Button>
+              <div className="flex items-center gap-3">
+                <span className="hidden text-[10px] text-muted-foreground sm:block">
+                  Save the flow to apply changes
+                </span>
+                <Button
+                  size="sm"
+                  className="h-8 px-4 text-xs"
+                  onClick={() => setDetailsOpen(false)}
+                >
+                  Done
+                </Button>
+              </div>
+            </footer>
+          </DialogContent>
+        </Dialog>
       </div>
     </DndProvider>
   );

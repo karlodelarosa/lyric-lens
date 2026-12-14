@@ -1,3 +1,4 @@
+import { safeAppDestination } from "@frontend/lib/navigation";
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
@@ -40,12 +41,17 @@ export async function middleware(request: NextRequest) {
   if (!isAuthenticated && !isPublicPath(pathname)) {
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = "/login";
+    loginUrl.search = "";
+    if (pathname !== "/" || request.nextUrl.search)
+      loginUrl.searchParams.set("next", pathname + request.nextUrl.search);
     return NextResponse.redirect(loginUrl);
   }
 
   if (isAuthenticated && pathname.startsWith("/login")) {
-    const homeUrl = request.nextUrl.clone();
-    homeUrl.pathname = "/";
+    const destination =
+      safeAppDestination(request.nextUrl.searchParams.get("next")) ??
+      "/?postLogin=1";
+    const homeUrl = new URL(destination, request.url);
     return NextResponse.redirect(homeUrl);
   }
 

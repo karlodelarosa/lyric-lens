@@ -1,3 +1,4 @@
+import { resolveLiveSongBackground } from "../../lib/liveSongBackground";
 import { useCallback, useEffect, useState } from "react";
 import { useApp } from "../../contexts/AppContext";
 import { Maximize2, Minimize2 } from "lucide-react";
@@ -11,10 +12,7 @@ import {
   subscribePresenterChannel,
 } from "../../lib/presenterWindow";
 import { getLiveTextShadow } from "../../lib/liveDisplayUtils";
-import {
-  getSectionIntensity,
-  resolveBackgroundVideoUrl,
-} from "../../lib/sectionIntensity";
+import { getSectionIntensity } from "../../lib/sectionIntensity";
 
 const getLyricChunks = (lyrics: string, linesPerSlide: number) => {
   const safeLinesPerSlide = Math.max(1, Math.floor(linesPerSlide));
@@ -41,13 +39,16 @@ export function PresenterView() {
   const currentSection = currentSong?.sections.find(
     (sec) => sec.id === liveState.currentSectionId,
   );
-  const effectiveBackgroundVideoUrl = resolveBackgroundVideoUrl({
-    isLyricsMode: liveState.slideMode === "lyrics",
-    sectionBackgroundVideoUrl: currentSection?.backgroundVideoUrl,
-    songBackgroundVideoUrl: currentSong?.backgroundVideoUrl,
-    liveOverrideUrl: liveState.backgroundVideoUrl,
-    forceSolidBackground: liveState.forceSolidBackground,
-  });
+  const { videoUrl: effectiveBackgroundVideoUrl, black: plainBlack } =
+    resolveLiveSongBackground({
+      songId: liveState.currentSongId,
+      taken: liveState.songBackgroundOverride,
+      isLyricsMode: liveState.slideMode === "lyrics",
+      sectionBackgroundVideoUrl: currentSection?.backgroundVideoUrl,
+      songBackgroundVideoUrl: currentSong?.backgroundVideoUrl,
+      liveOverrideUrl: liveState.backgroundVideoUrl,
+      forceSolidBackground: liveState.forceSolidBackground,
+    });
   const effectiveBackgroundIntensity =
     liveState.slideMode === "lyrics" && currentSection
       ? getSectionIntensity(currentSection)
@@ -242,13 +243,15 @@ export function PresenterView() {
               liveState.narrowLyricsBackground
                 ? `${Math.min(100, Math.max(10, liveState.narrowLyricsBackgroundHeight ?? 30))}%`
                 : "100%",
-            background: liveState.background.value,
+            background: plainBlack ? "#000000" : liveState.background.value,
           }}
         >
-          <VideoBackground
-            videoUrl={effectiveBackgroundVideoUrl}
-            intensity={effectiveBackgroundIntensity}
-          />
+          {!plainBlack && (
+            <VideoBackground
+              videoUrl={effectiveBackgroundVideoUrl}
+              intensity={effectiveBackgroundIntensity}
+            />
+          )}
         </div>
       )}
 

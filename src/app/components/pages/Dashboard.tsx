@@ -1,4 +1,6 @@
 import { useApp } from "../../contexts/AppContext";
+import { useOrganization } from "@frontend/contexts/OrganizationContext";
+import { getDashboardSummary } from "../../lib/dashboardSummary";
 import { buildLiveUrl } from "../../lib/liveStateSync";
 import { Link } from "react-router";
 import {
@@ -11,323 +13,397 @@ import {
   Play,
   AlertTriangle,
   CheckCircle2,
-  Clock,
+  Pencil,
 } from "lucide-react";
 import { Button } from "../ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "../ui/card";
-import { Badge } from "../ui/badge";
-import { format, formatDistanceToNow } from "date-fns";
+import { format, formatDistanceToNow, isValid, parseISO } from "date-fns";
 
+const preparationActions = [
+  {
+    title: "Schedule a service",
+    description: "Set the date and details for your next service.",
+    href: "/schedule",
+    icon: Calendar,
+  },
+  {
+    title: "Build a setlist",
+    description: "Choose songs and arrange their order.",
+    href: "/setlists?new=1",
+    icon: List,
+  },
+  {
+    title: "Arrange a service flow",
+    description: "Plan songs, media, and the order of your service.",
+    href: "/service-flows",
+    icon: GitBranch,
+  },
+];
 export function Dashboard() {
-  const { schedules, setlists, songs, serviceFlowList } = useApp();
-
-  const upcomingSchedules = schedules
-    .filter((s) => new Date(s.date) >= new Date())
-    .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
-
-  const nextSchedule = upcomingSchedules[0];
-  const nextSetlist = nextSchedule
-    ? setlists.find((sl) => sl.id === nextSchedule.setlistId)
-    : undefined;
-  const nextIsReady = Boolean(nextSetlist && nextSetlist.songs.length > 0);
-
-  // Schedule is optional in practice — most services never get a schedule
-  // entry, they just go straight from setlist to live. When there's no
-  // upcoming schedule, fall back to the most recently touched ready setlist
-  // instead of a dead "nothing scheduled" prompt.
-  const latestReadySetlist = !nextSchedule
-    ? [...setlists]
-        .filter((sl) => sl.songs.length > 0)
-        .sort((a, b) => {
-          const aTime = a.updatedAt ? Date.parse(a.updatedAt) : 0;
-          const bTime = b.updatedAt ? Date.parse(b.updatedAt) : 0;
-          return bTime - aTime;
-        })[0]
-    : undefined;
-
-  const isScheduleReady = (schedule: (typeof upcomingSchedules)[number]) => {
-    const setlist = setlists.find((sl) => sl.id === schedule.setlistId);
-    return Boolean(setlist && setlist.songs.length > 0);
-  };
-
-  const songsNeedingLyrics = songs.filter(
-    (song) =>
-      song.sections.length === 0 ||
-      song.sections.every((section) => !section.lyrics.trim()),
-  );
-
-  const attentionItems = [
-    ...upcomingSchedules
-      .filter((s) => !isScheduleReady(s))
-      .slice(0, 3)
-      .map((s) => ({
-        key: `schedule-${s.id}`,
-        title: s.title,
-        description: `${format(new Date(s.date), "MMM d")} — needs a setlist`,
-        href: "/setlists",
-      })),
-    ...songsNeedingLyrics.slice(0, 3).map((song) => ({
-      key: `song-${song.id}`,
-      title: song.title,
-      description: `${song.artist || "Unknown artist"} — no lyrics yet`,
-      href: "/songs",
-    })),
-  ].slice(0, 5);
-
-  const recentWork = [
-    ...setlists.map((sl) => ({
-      key: `setlist-${sl.id}`,
-      title: sl.name,
-      kind: "Setlist",
-      updatedAt: sl.updatedAt,
-      href: "/setlists",
-    })),
-    ...serviceFlowList.map((flow) => ({
-      key: `flow-${flow.id}`,
-      title: flow.title,
-      kind: "Service Flow",
-      updatedAt: flow.updatedAt,
-      href: "/service-flows",
-    })),
-  ]
-    .filter(
-      (item): item is typeof item & { updatedAt: string } => !!item.updatedAt,
-    )
-    .sort(
-      (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
-    )
-    .slice(0, 5);
-
+  const {
+    schedules,
+    setlists,
+    songs,
+    serviceFlowList,
+    songsLoading,
+    setlistsLoading,
+    schedulesLoading,
+    serviceFlowsLoading,
+    songsError,
+    setlistsError,
+    schedulesError,
+    serviceFlowsError,
+  } = useApp();
+  const {
+    activeOrganizationId,
+    isLoading: organizationLoading,
+    loadError: organizationError,
+  } = useOrganization();
+  const { nextSchedule, nextSetlist, latestSetlist, attention, recentWork } =
+    getDashboardSummary({ schedules, setlists, songs, flows: serviceFlowList });
+  const loading =
+    songsLoading ||
+    setlistsLoading ||
+    schedulesLoading ||
+    serviceFlowsLoading ||
+    organizationLoading;
+  const errors = [
+    ...new Set(
+      [
+        organizationError,
+        songsError,
+        setlistsError,
+        schedulesError,
+        serviceFlowsError,
+      ].filter(Boolean),
+    ),
+  ];
+  const latestUpdated =
+    latestSetlist?.updatedAt && isValid(parseISO(latestSetlist.updatedAt))
+      ? format(parseISO(latestSetlist.updatedAt), "MMM d")
+      : null;
   return (
-    <div className="px-10 py-10 space-y-8">
-      {/* Header */}
-      <div className="flex items-end justify-between gap-6 flex-wrap">
+    <div className="space-y-4 p-4 md:p-5">
+      <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-widest text-primary mb-2">
-            {format(new Date(), "EEEE, MMMM d")}
-          </p>
-          <h1 className="text-4xl font-bold tracking-tight">Dashboard</h1>
-          <p className="text-muted-foreground mt-1.5">
-            Welcome back to Lyric Lens
+          <h1 className="text-2xl font-bold tracking-tight">Dashboard</h1>
+          <p className="mt-1 text-xs text-muted-foreground">
+            {format(new Date(), "EEEE, MMMM d, yyyy")}
           </p>
         </div>
-        <div className="flex gap-3">
-          <Link to="/setlists">
-            <Button>
-              <Plus className="w-4 h-4 mr-2" />
-              Create Setlist
-            </Button>
-          </Link>
-          <Link to="/service-flows">
-            <Button variant="outline">
-              <GitBranch className="w-4 h-4 mr-2" />
-              Service Flows
-            </Button>
-          </Link>
-          <Link to="/songs">
-            <Button variant="outline">
-              <Plus className="w-4 h-4 mr-2" />
-              Add Song
-            </Button>
-          </Link>
-        </div>
-      </div>
-
-      {/* Hero: Next Service (or the last thing you were working on, if you don't use scheduling) */}
-      <div className="rounded-xl border bg-card shadow-[var(--shadow-hero)] p-8 flex items-center justify-between gap-6 flex-wrap">
-        {nextSchedule ? (
-          <>
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground mb-2">
-                Next service · {format(new Date(nextSchedule.date), "EEEE, MMMM d")}
-              </p>
-              <h2 className="text-2xl font-bold tracking-tight mb-3">
-                {nextSchedule.title}
-              </h2>
-              {nextIsReady ? (
-                <Badge className="bg-emerald-500/15 text-emerald-600 border-emerald-500/30 hover:bg-emerald-500/15">
-                  <CheckCircle2 className="w-3.5 h-3.5 mr-1.5" />
-                  Ready — {nextSetlist?.songs.length} songs
-                </Badge>
-              ) : (
-                <Badge className="bg-amber-500/15 text-amber-600 border-amber-500/30 hover:bg-amber-500/15">
-                  <AlertTriangle className="w-3.5 h-3.5 mr-1.5" />
-                  Needs a setlist
-                </Badge>
-              )}
-            </div>
-            <div className="flex gap-3">
-              {nextIsReady ? (
-                <Link
-                  to={buildLiveUrl(nextSchedule.setlistId)}
-                  state={{ eventTitle: nextSchedule.title }}
-                >
-                  <Button size="lg" className="shadow-[var(--shadow-glow)]">
-                    <Play className="w-4 h-4 mr-2 fill-current" />
-                    Go Live
-                  </Button>
-                </Link>
-              ) : (
-                <Link to="/setlists">
-                  <Button size="lg">Build setlist</Button>
-                </Link>
-              )}
-              <Link to="/schedule">
-                <Button variant="outline" size="lg">
-                  View schedule
-                </Button>
-              </Link>
-            </div>
-          </>
-        ) : latestReadySetlist ? (
-          <>
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground mb-2">
-                Your latest setlist
-              </p>
-              <h2 className="text-2xl font-bold tracking-tight mb-3">
-                {latestReadySetlist.name}
-              </h2>
-              <Badge className="bg-emerald-500/15 text-emerald-600 border-emerald-500/30 hover:bg-emerald-500/15">
-                <CheckCircle2 className="w-3.5 h-3.5 mr-1.5" />
-                Ready — {latestReadySetlist.songs.length} songs
-              </Badge>
-            </div>
-            <div className="flex gap-3">
-              <Link
-                to={buildLiveUrl(latestReadySetlist.id)}
-                state={{ eventTitle: latestReadySetlist.name }}
-              >
-                <Button size="lg" className="shadow-[var(--shadow-glow)]">
-                  <Play className="w-4 h-4 mr-2 fill-current" />
-                  Go Live
-                </Button>
-              </Link>
-              <Link to="/setlists">
-                <Button variant="outline" size="lg">
-                  View all setlists
-                </Button>
-              </Link>
-            </div>
-          </>
-        ) : (
-          <>
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground mb-2">
-                Get started
-              </p>
-              <h2 className="text-2xl font-bold tracking-tight mb-1">
-                Nothing to present yet
-              </h2>
-              <p className="text-sm text-muted-foreground">
-                Build a setlist to see it here.
-              </p>
-            </div>
-            <Link to="/setlists">
-              <Button size="lg">
-                <Plus className="w-4 h-4 mr-2" />
-                Create a setlist
-              </Button>
+        <div className="flex gap-2">
+          <Button size="sm" asChild>
+            <Link to="/setlists?new=1">
+              <Plus className="size-4" />
+              Create setlist
             </Link>
-          </>
-        )}
-      </div>
-
-      {/* Library snapshot */}
-      <div className="flex items-center gap-6 text-sm text-muted-foreground border-y py-3 flex-wrap">
-        <span className="flex items-center gap-1.5">
-          <Music className="w-3.5 h-3.5" />
-          {songs.length} songs in your library
-        </span>
-        <span className="flex items-center gap-1.5">
-          <List className="w-3.5 h-3.5" />
-          {setlists.length} setlists
-        </span>
-        <span className="flex items-center gap-1.5">
-          <Calendar className="w-3.5 h-3.5" />
-          {upcomingSchedules.length} upcoming services
-        </span>
-      </div>
-
-      {/* Needs Attention + Continue Where You Left Off */}
-      <div className="grid grid-cols-2 gap-6">
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <AlertTriangle className="w-4 h-4 text-amber-500" />
-              Needs Attention
-            </CardTitle>
-            <CardDescription>
-              Gaps worth clearing before service
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-2">
-            {attentionItems.length === 0 ? (
-              <div className="flex items-center justify-center gap-2 text-sm text-muted-foreground py-8">
-                <CheckCircle2 className="w-4 h-4 text-emerald-500" />
-                You&apos;re all caught up
+          </Button>
+          <Button size="sm" variant="outline" asChild>
+            <Link to="/songs/new">
+              <Plus className="size-4" />
+              Add song
+            </Link>
+          </Button>
+        </div>
+      </header>
+      <section
+        className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card/70 p-4"
+        aria-label="Next service"
+      >
+        <div className="flex items-center gap-3">
+          <span className="flex size-11 shrink-0 items-center justify-center rounded-xl border bg-primary/5 text-muted-foreground">
+            <Calendar className="size-6" />
+          </span>
+          <div>
+            <h2 className="text-sm font-bold">
+              {organizationLoading || schedulesLoading
+                ? "Loading your next service…"
+                : !activeOrganizationId
+                  ? "Select an organization to get started"
+                  : nextSchedule
+                    ? nextSchedule.title
+                    : "No upcoming service scheduled"}
+            </h2>
+            <p className="mt-1 text-xs text-muted-foreground">
+              {nextSchedule
+                ? `${format(parseISO(nextSchedule.date), "EEEE, MMM d")} · ${nextSetlist?.songs.length ? `${nextSetlist.songs.length} songs ready` : "Needs a setlist"}`
+                : "Plan your next service."}
+            </p>
+          </div>
+        </div>
+        <div className="flex gap-2">
+          {nextSchedule && nextSetlist?.songs.length ? (
+            <Button size="sm" asChild>
+              <Link to={buildLiveUrl(nextSetlist.id)}>
+                <Play className="size-3.5 fill-current" />
+                Use in Live
+              </Link>
+            </Button>
+          ) : null}
+          <Button
+            size="sm"
+            variant={nextSchedule ? "outline" : "default"}
+            asChild
+          >
+            <Link to={!activeOrganizationId ? "/profile" : "/schedule"}>
+              {!activeOrganizationId
+                ? "Manage workspace"
+                : nextSchedule
+                  ? "View schedule"
+                  : "Schedule service"}
+            </Link>
+          </Button>
+        </div>
+      </section>
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+        <section
+          className="min-w-0 rounded-xl border bg-card/70 p-4"
+          aria-label="Latest setlist"
+        >
+          <h2 className="mb-3 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
+            Latest setlist
+          </h2>
+          {setlistsLoading ? (
+            <p
+              role="status"
+              className="py-10 text-center text-sm text-muted-foreground"
+            >
+              Loading setlists…
+            </p>
+          ) : latestSetlist ? (
+            <>
+              <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <h3 className="text-lg font-bold">{latestSetlist.name}</h3>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {latestSetlist.songs.length}{" "}
+                    {latestSetlist.songs.length === 1 ? "song" : "songs"}
+                    {latestUpdated ? ` · Updated ${latestUpdated}` : ""}
+                  </p>
+                </div>
+                <div className="flex gap-2">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-8 px-2.5 text-xs"
+                    asChild
+                  >
+                    <Link
+                      to={`/setlists?edit=${encodeURIComponent(latestSetlist.id)}`}
+                    >
+                      <Pencil className="size-3.5" />
+                      Edit setlist
+                    </Link>
+                  </Button>
+                  {latestSetlist.songs.length > 0 && (
+                    <Button size="sm" className="h-8 px-2.5 text-xs" asChild>
+                      <Link to={buildLiveUrl(latestSetlist.id)}>
+                        <Play className="size-3.5 fill-current" />
+                        Use in Live
+                      </Link>
+                    </Button>
+                  )}
+                </div>
               </div>
-            ) : (
-              attentionItems.map((item) => (
-                <Link
-                  key={item.key}
-                  to={item.href}
-                  className="flex items-center justify-between gap-3 p-3 rounded-lg border bg-card/50 hover:bg-accent/50 transition-colors"
-                >
-                  <div className="min-w-0">
-                    <p className="font-medium truncate">{item.title}</p>
-                    <p className="text-sm text-muted-foreground truncate">
-                      {item.description}
-                    </p>
-                  </div>
-                  <ArrowRight className="w-4 h-4 text-muted-foreground shrink-0" />
-                </Link>
-              ))
-            )}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Clock className="w-4 h-4 text-muted-foreground" />
-              Continue Where You Left Off
-            </CardTitle>
-            <CardDescription>Your most recently edited work</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-2">
-            {recentWork.length === 0 ? (
-              <p className="text-sm text-muted-foreground text-center py-8">
-                Nothing edited yet
+              <ol>
+                {latestSetlist.songs.map((id, index) => {
+                  const song = songs.find((item) => item.id === id);
+                  return (
+                    <li
+                      key={`${id}-${index}`}
+                      className="flex items-center gap-3 text-sm"
+                    >
+                      <span className="w-4 shrink-0 text-xs text-muted-foreground">
+                        {index + 1}.
+                      </span>
+                      {song ? (
+                        <Link
+                          to={`/songs?preview=${encodeURIComponent(id)}`}
+                          className="flex min-w-0 flex-1 items-center justify-between gap-2 border-b py-2 font-medium hover:text-primary"
+                        >
+                          <span className="truncate">{song.title}</span>
+                          <ArrowRight className="size-3.5 shrink-0 text-muted-foreground" />
+                        </Link>
+                      ) : (
+                        <span className="flex-1 border-b py-2 text-xs text-muted-foreground">
+                          Unavailable song
+                        </span>
+                      )}
+                    </li>
+                  );
+                })}
+              </ol>
+              {!latestSetlist.songs.length && (
+                <p className="py-8 text-center text-sm text-muted-foreground">
+                  Add songs to prepare this setlist for a service.
+                </p>
+              )}
+            </>
+          ) : (
+            <div className="space-y-3 py-8 text-center">
+              <p className="text-sm text-muted-foreground">
+                Create your first setlist to start preparing a service.
               </p>
-            ) : (
-              recentWork.map((item) => (
+              <Button size="sm" variant="outline" asChild>
+                <Link to="/setlists?new=1">
+                  <Plus className="size-4" />
+                  Create setlist
+                </Link>
+              </Button>
+            </div>
+          )}
+        </section>
+        <section className="min-w-0 rounded-xl border bg-card/70 p-4">
+          <h2 className="mb-3 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
+            Prepare for a service
+          </h2>
+          <div className="space-y-3">
+            {preparationActions.map((action) => (
+              <Link
+                key={action.href}
+                to={action.href}
+                className="flex items-center gap-3 rounded-xl border bg-card/40 px-3 py-3 transition-colors hover:bg-accent"
+              >
+                <action.icon className="size-5 shrink-0 text-muted-foreground" />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-bold">
+                    {action.title}
+                  </span>
+                  <span className="mt-1 block text-xs leading-5 text-muted-foreground">
+                    {action.description}
+                  </span>
+                </span>
+                <ArrowRight className="size-3.5 shrink-0 text-muted-foreground" />
+              </Link>
+            ))}
+          </div>
+        </section>
+      </div>
+      {loading ? (
+        <p
+          role="status"
+          className="rounded-xl border px-4 py-3 text-xs text-muted-foreground"
+        >
+          Checking service readiness…
+        </p>
+      ) : errors.length ? (
+        <div
+          role="alert"
+          className="rounded-xl border border-amber-500/25 bg-amber-500/5 px-4 py-3 text-xs"
+        >
+          <p className="mb-1 flex items-center gap-2 font-semibold">
+            <AlertTriangle className="size-4" />
+            Some workspace information could not be loaded.
+          </p>
+          {errors.map((error) => (
+            <p key={error}>{error}</p>
+          ))}
+        </div>
+      ) : attention.length ? (
+        <section
+          aria-label="Needs attention"
+          className="rounded-xl border border-amber-500/25 bg-amber-500/5 p-4"
+        >
+          <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold">
+            <AlertTriangle className="size-4 text-amber-600 dark:text-amber-400" />
+            Needs attention
+          </h2>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {attention.map((item) => (
+              <Link
+                key={item.key}
+                to={item.href}
+                className="flex items-center justify-between gap-2 rounded-lg border bg-card/50 px-3 py-2 hover:bg-accent"
+              >
+                <span className="min-w-0">
+                  <span className="block truncate text-xs font-semibold">
+                    {item.title}
+                  </span>
+                  <span className="mt-0.5 block text-[11px] text-muted-foreground">
+                    {item.description}
+                  </span>
+                </span>
+                <ArrowRight className="size-3.5 shrink-0" />
+              </Link>
+            ))}
+          </div>
+        </section>
+      ) : activeOrganizationId ? (
+        <p
+          role="status"
+          className="flex items-center gap-3 rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-4 py-3 text-sm font-semibold text-emerald-700 dark:text-emerald-400"
+        >
+          <CheckCircle2 className="size-4 shrink-0" />
+          No issues requiring attention.
+        </p>
+      ) : null}
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+        <section className="min-w-0 rounded-xl border bg-card/70 px-4 py-3">
+          <h2 className="mb-2 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
+            Recent work
+          </h2>
+          {recentWork.length ? (
+            <div className="divide-y">
+              {recentWork.map((item) => (
                 <Link
                   key={item.key}
                   to={item.href}
-                  className="flex items-center justify-between gap-3 p-3 rounded-lg border bg-card/50 hover:bg-accent/50 transition-colors"
+                  className="flex items-center justify-between gap-3 rounded px-1 py-2 hover:bg-accent"
                 >
-                  <div className="min-w-0">
-                    <p className="font-medium truncate">{item.title}</p>
-                    <p className="text-sm text-muted-foreground truncate">
+                  <span className="min-w-0">
+                    <span className="block truncate text-sm font-semibold">
+                      {item.title}
+                    </span>
+                    <span className="mt-0.5 block text-xs text-muted-foreground">
                       {item.kind} · edited{" "}
-                      {formatDistanceToNow(new Date(item.updatedAt), {
+                      {formatDistanceToNow(parseISO(item.updatedAt), {
                         addSuffix: true,
                       })}
-                    </p>
-                  </div>
-                  <ArrowRight className="w-4 h-4 text-muted-foreground shrink-0" />
+                    </span>
+                  </span>
+                  <ArrowRight className="size-3.5 shrink-0 text-muted-foreground" />
                 </Link>
-              ))
-            )}
-          </CardContent>
-        </Card>
+              ))}
+            </div>
+          ) : (
+            <p className="py-6 text-center text-sm text-muted-foreground">
+              Your recent setlists and service flows will appear here.
+            </p>
+          )}
+        </section>
+        <section className="min-w-0 rounded-xl border bg-card/70 px-4 py-3">
+          <h2 className="mb-3 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
+            Library
+          </h2>
+          <div className="space-y-2">
+            {[
+              {
+                title: "Songs",
+                count: songs.length,
+                href: "/songs",
+                icon: Music,
+              },
+              {
+                title: "Setlists",
+                count: setlists.length,
+                href: "/setlists",
+                icon: List,
+              },
+            ].map((item) => (
+              <Link
+                key={item.href}
+                to={item.href}
+                className="flex items-center gap-3 rounded-xl border bg-card/30 px-3 py-3 text-sm hover:bg-accent"
+              >
+                <item.icon className="size-4 text-muted-foreground" />
+                <span className="flex-1 font-semibold">{item.title}</span>
+                <span className="text-xs tabular-nums text-muted-foreground">
+                  {item.count}
+                </span>
+                <ArrowRight className="size-3.5 text-muted-foreground" />
+              </Link>
+            ))}
+          </div>
+        </section>
       </div>
     </div>
   );

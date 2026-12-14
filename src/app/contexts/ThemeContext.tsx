@@ -2,6 +2,8 @@
 
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 
+import { useAutoHideScrollbars } from "../lib/useAutoHideScrollbars";
+
 type Theme = "light" | "dark";
 
 type ThemeContextValue = {
@@ -14,6 +16,7 @@ const STORAGE_KEY = "lyric-lens-theme";
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
+  useAutoHideScrollbars();
   const [theme, setThemeState] = useState<Theme>("dark");
 
   useEffect(() => {

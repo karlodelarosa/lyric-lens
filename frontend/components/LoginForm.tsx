@@ -7,6 +7,7 @@ import { Button } from "../../src/app/components/ui/button";
 import { Input } from "../../src/app/components/ui/input";
 import { Label } from "../../src/app/components/ui/label";
 import { login } from "@frontend/lib/api/auth";
+import { getPostLoginDestination } from "@frontend/lib/navigation";
 import { ApiError } from "@frontend/lib/api/client";
 import { LyricLensLogo, LyricLensMark } from "./LyricLensLogo";
 import { SupabaseHealthStatus } from "./SupabaseHealthStatus";
@@ -26,7 +27,15 @@ export function LoginForm() {
 
     try {
       const { user } = await login(email, password);
-      router.push(`/?welcome=1&user=${encodeURIComponent(user.displayName)}`);
+      const destination = getPostLoginDestination(
+        window.matchMedia("(max-width:767px)").matches,
+        new URLSearchParams(window.location.search).get("next"),
+      );
+      const url = new URL(destination, window.location.origin);
+      if (!url.hash) url.hash = window.location.hash;
+      url.searchParams.set("welcome", "1");
+      url.searchParams.set("user", user.displayName);
+      router.push(url.pathname + url.search + url.hash);
       router.refresh();
     } catch (err) {
       setError(
@@ -54,11 +63,15 @@ export function LoginForm() {
         {/* soft light bloom */}
         <div
           className="absolute -top-24 -right-24 w-[28rem] h-[28rem] rounded-full opacity-40 blur-3xl"
-          style={{ background: "radial-gradient(circle, #c3aeff, transparent 70%)" }}
+          style={{
+            background: "radial-gradient(circle, #c3aeff, transparent 70%)",
+          }}
         />
         <div
           className="absolute -bottom-32 -left-16 w-[26rem] h-[26rem] rounded-full opacity-25 blur-3xl"
-          style={{ background: "radial-gradient(circle, #9b7bff, transparent 70%)" }}
+          style={{
+            background: "radial-gradient(circle, #9b7bff, transparent 70%)",
+          }}
         />
         {/* faint grid texture */}
         <div

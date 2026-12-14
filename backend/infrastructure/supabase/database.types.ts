@@ -12,6 +12,24 @@ export type Database = {
   };
   public: {
     Tables: {
+      asset_usage: {
+        Row: {
+          organization_id: string;
+          asset_id: string;
+          is_background: boolean;
+        };
+        Insert: {
+          organization_id: string;
+          asset_id: string;
+          is_background: boolean;
+        };
+        Update: {
+          organization_id?: string;
+          asset_id?: string;
+          is_background?: boolean;
+        };
+        Relationships: [];
+      };
       announcements: {
         Row: {
           body: string;

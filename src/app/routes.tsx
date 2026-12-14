@@ -1,6 +1,7 @@
-import { createBrowserRouter } from "react-router";
+import { createBrowserRouter, Navigate, useLocation } from "react-router";
 import { RootLayout } from "./components/layouts/RootLayout";
 import { Dashboard } from "./components/pages/Dashboard";
+import { SongEditorPage } from "./components/pages/SongEditorPage";
 import { SongLibrary } from "./components/pages/SongLibrary";
 import { SetlistBuilder } from "./components/pages/SetlistBuilder";
 import { Schedule } from "./components/pages/Schedule";
@@ -12,9 +13,13 @@ import { PresenterView } from "./components/pages/PresenterView";
 import { RemoteControl } from "./components/pages/RemoteControl";
 import { Profile } from "./components/pages/Profile";
 import { HowToUse } from "./components/pages/HowToUse";
+import { UploadedFiles } from "./components/pages/UploadedFiles";
 import { Trash } from "./components/pages/Trash";
 import { NotFound } from "./components/pages/NotFound";
-import { MobileSongLibrary } from "./components/pages/MobileSongLibrary";
+function LegacySongLibraryRedirect() {
+  const location = useLocation();
+  return <Navigate to={`/songs${location.search}${location.hash}`} replace />;
+}
 
 export const router = createBrowserRouter([
   {
@@ -23,9 +28,12 @@ export const router = createBrowserRouter([
     children: [
       { index: true, Component: Dashboard },
       { path: "songs", Component: SongLibrary },
+      { path: "songs/new", Component: SongEditorPage },
+      { path: "songs/:songId/edit", Component: SongEditorPage },
       { path: "setlists", Component: SetlistBuilder },
       { path: "announcements", Component: AnnouncementBank },
       { path: "service-flows", Component: ServiceFlowBuilder },
+      { path: "assets", Component: UploadedFiles },
       { path: "schedule", Component: Schedule },
       { path: "live", Component: LiveMode },
       { path: "how-to-use", Component: HowToUse },
@@ -37,7 +45,7 @@ export const router = createBrowserRouter([
   },
   {
     path: "/mobile/songs",
-    Component: MobileSongLibrary,
+    Component: LegacySongLibraryRedirect,
   },
   {
     path: "/presenter",

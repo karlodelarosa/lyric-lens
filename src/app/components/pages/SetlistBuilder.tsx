@@ -1,4 +1,18 @@
-import { useMemo, useState } from "react";
+import { useDeleteConfirmation } from "../useDeleteConfirmation";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "react-router";
+import { SetlistSummaryCard } from "../setlists/SetlistSummaryCard";
+import {
+  sortSetlistSummaries,
+  type SetlistSort,
+} from "../../lib/setlistLibraryUtils";
+import {
+  Select,
+  SelectTrigger,
+  SelectValue,
+  SelectContent,
+  SelectItem,
+} from "../ui/select";
 import { usePagination } from "../../lib/usePagination";
 import { ListPagination } from "../ListPagination";
 import { useOrganization } from "@frontend/contexts/OrganizationContext";
@@ -26,39 +40,18 @@ import {
   Save,
   Search,
   Upload,
+  LayoutGrid,
+  List,
 } from "lucide-react";
 import { OfflineSetlistBadge } from "../OfflineSetlistBadge";
 import { useOnlineStatus } from "../../lib/useOnlineStatus";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "../ui/tooltip";
+import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
-import { Badge } from "../ui/badge";
 import { Label } from "../ui/label";
 import { toast } from "sonner";
-import { format, parseISO } from "date-fns";
 import { cn } from "../../lib/utils";
-
-const SETLIST_GRADIENTS = [
-  "from-violet-500 to-purple-700",
-  "from-blue-500 to-cyan-600",
-  "from-emerald-500 to-teal-600",
-  "from-amber-500 to-orange-600",
-  "from-fuchsia-500 to-pink-600",
-  "from-indigo-500 to-blue-700",
-];
-
-function getSetlistGradient(id: string) {
-  let hash = 0;
-  for (let i = 0; i < id.length; i++) {
-    hash = (hash * 31 + id.charCodeAt(i)) >>> 0;
-  }
-  return SETLIST_GRADIENTS[hash % SETLIST_GRADIENTS.length];
-}
 
 interface DraggableSongProps {
   songId: string;
@@ -132,6 +125,7 @@ export function SetlistBuilder() {
     songs,
     setlists,
     setlistsLoading,
+    schedules,
     setlistsError,
     offlineSetlistIds,
     addSetlist,
@@ -140,6 +134,8 @@ export function SetlistBuilder() {
     downloadSetlistForOffline,
   } = useApp();
   const isOnline = useOnlineStatus();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const openedRequest = useRef<string | null>(null);
   const [editingSetlistId, setEditingSetlistId] = useState<string | null>(null);
   const [newSetlistName, setNewSetlistName] = useState("");
   const [songOrder, setSongOrder] = useState<string[]>([]);
@@ -147,6 +143,8 @@ export function SetlistBuilder() {
   const [librarySearch, setLibrarySearch] = useState("");
   const [setlistSearch, setSetlistSearch] = useState("");
   const [savedSetlistsSearch, setSavedSetlistsSearch] = useState("");
+  const [setlistSort, setSetlistSort] = useState<SetlistSort>("newest");
+  const [setlistView, setSetlistView] = useState<"grid" | "list">("grid");
   const [isSaving, setIsSaving] = useState(false);
   const [flowSections, setFlowSections] = useState<SetlistFlowSectionInput[]>(
     [],
@@ -192,15 +190,18 @@ export function SetlistBuilder() {
 
   const filteredSavedSetlists = useMemo(() => {
     const keyword = savedSetlistsSearch.trim().toLowerCase();
-    if (!keyword) return setlists;
-    return setlists.filter((setlist) =>
-      setlist.name.toLowerCase().includes(keyword),
+    return sortSetlistSummaries(
+      setlists.filter(
+        (setlist) => !keyword || setlist.name.toLowerCase().includes(keyword),
+      ),
+      setlistSort,
     );
-  }, [setlists, savedSetlistsSearch]);
-
+  }, [setlists, savedSetlistsSearch, setlistSort]);
   const setlistsPagination = usePagination(filteredSavedSetlists, [
-    filteredSavedSetlists.length,
     savedSetlistsSearch,
+    setlistSort,
+    activeOrganizationId,
+    filteredSavedSetlists.length,
   ]);
 
   const handleMoveSong = (dragIndex: number, hoverIndex: number) => {
@@ -223,6 +224,10 @@ export function SetlistBuilder() {
   const isBuilderActive = isCreatingNew || editingSetlistId !== null;
 
   const resetBuilder = () => {
+    const params = new URLSearchParams(searchParams);
+    params.delete("edit");
+    params.delete("new");
+    setSearchParams(params, { replace: true });
     setEditingSetlistId(null);
     setNewSetlistName("");
     setSongOrder([]);
@@ -357,16 +362,44 @@ export function SetlistBuilder() {
     setIsCreatingNew(false);
   };
 
-  const handleDeleteSetlist = async (setlistId: string) => {
-    if (!confirm("Delete this setlist?")) return;
-
-    try {
-      await deleteSetlist(setlistId);
-      if (editingSetlistId === setlistId) resetBuilder();
-    } catch {
-      toast.error("Failed to delete setlist");
+  useEffect(() => {
+    const editId = searchParams.get("edit");
+    const create = searchParams.get("new") === "1";
+    if (!editId && !create) {
+      openedRequest.current = null;
+      return;
     }
-  };
+    if (!activeOrganizationId || isOrgLoading || setlistsLoading) return;
+    const request = `${activeOrganizationId}:${editId ?? "new"}`;
+    if (openedRequest.current === request) return;
+    const requestedSetlist = editId
+      ? setlists.find((item) => item.id === editId)
+      : undefined;
+    if (editId && !requestedSetlist) return;
+    openedRequest.current = request;
+    setEditingSetlistId(requestedSetlist?.id ?? null);
+    setNewSetlistName(requestedSetlist?.name ?? "");
+    setSongOrder([...(requestedSetlist?.songs ?? [])]);
+    setFlowSections([...(requestedSetlist?.flowSections ?? [])]);
+    setWelcomeSlide(requestedSetlist?.welcomeSlide ?? null);
+    setIsCreatingNew(!requestedSetlist);
+  }, [
+    searchParams,
+    activeOrganizationId,
+    isOrgLoading,
+    setlistsLoading,
+    setlists,
+  ]);
+
+  const { requestDelete, dialog: deleteDialog } = useDeleteConfirmation({
+    kind: "setlist",
+    description:
+      "This setlist will move to Trash. Your songs and uploaded files will remain available.",
+    onDelete: async (id) => {
+      await deleteSetlist(id);
+      if (editingSetlistId === id) resetBuilder();
+    },
+  });
 
   const handleDownloadSetlistForOffline = async (setlistId: string) => {
     const isOfflineCached = offlineSetlistIds.includes(setlistId);
@@ -391,7 +424,10 @@ export function SetlistBuilder() {
     }
   };
 
-  const renderDownloadButton = (setlistId: string, size: "icon" | "sm" = "icon") => {
+  const renderDownloadButton = (
+    setlistId: string,
+    size: "icon" | "sm" = "icon",
+  ) => {
     const isOfflineCached = offlineSetlistIds.includes(setlistId);
     const isDisabled = !isOnline && !isOfflineCached;
     const tooltip = isOfflineCached
@@ -499,8 +535,7 @@ export function SetlistBuilder() {
     <div className="space-y-4 xl:sticky xl:top-6">
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2 min-w-0">
-          {editingSetlistId &&
-          offlineSetlistIds.includes(editingSetlistId) ? (
+          {editingSetlistId && offlineSetlistIds.includes(editingSetlistId) ? (
             <OfflineSetlistBadge />
           ) : null}
         </div>
@@ -513,7 +548,7 @@ export function SetlistBuilder() {
               size="sm"
               variant="outline"
               className="text-destructive hover:text-destructive"
-              onClick={() => void handleDeleteSetlist(editingSetlistId)}
+              onClick={() => requestDelete(editingSetlistId, newSetlistName)}
             >
               <Trash2 className="w-4 h-4 mr-2" />
               Delete
@@ -684,6 +719,7 @@ export function SetlistBuilder() {
   if (isBuilderActive) {
     return (
       <DndProvider backend={HTML5Backend}>
+        {deleteDialog}
         <div className="p-8 space-y-6">
           <div>
             <h1 className="text-3xl font-bold">
@@ -716,205 +752,170 @@ export function SetlistBuilder() {
   }
 
   return (
-    <div className="h-full flex flex-col">
-      <div className="p-8 pb-4 shrink-0 space-y-4 border-b">
-        <div className="flex items-center justify-between gap-4">
-          <div>
-            <h1 className="text-3xl font-bold">Setlists</h1>
-            <p className="text-muted-foreground mt-1">
-              {setlistsLoading
-                ? "Loading setlists..."
-                : "Create and manage song sequences for services"}
-            </p>
-          </div>
-          <Button
-            disabled={!activeOrganizationId || isOrgLoading}
-            onClick={startNewSetlist}
-          >
-            <Plus className="w-4 h-4 mr-2" />
-            New Setlist
-          </Button>
-        </div>
-
-        {orgLoadError && (
-          <p className="text-sm text-destructive">{orgLoadError}</p>
-        )}
-
-        {!isOrgLoading && !orgLoadError && !activeOrganizationId && (
-          <p className="text-sm text-muted-foreground">
-            Select an organization to manage setlists.
+    <div className="flex h-full min-h-0 flex-col gap-4 overflow-hidden p-4 md:p-5">
+      {deleteDialog}
+      <header className="flex shrink-0 items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold">Setlists</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Create and manage song sequences for services
           </p>
-        )}
-
-        {setlistsError && (
-          <p className="text-sm text-destructive">{setlistsError}</p>
-        )}
-
-        <div className="relative">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+        </div>
+        <Button
+          size="sm"
+          disabled={!activeOrganizationId || isOrgLoading}
+          onClick={startNewSetlist}
+        >
+          <Plus className="size-4" />
+          New Setlist
+        </Button>
+      </header>
+      {(orgLoadError || setlistsError) && (
+        <p role="alert" className="shrink-0 text-sm text-destructive">
+          {orgLoadError || setlistsError}
+        </p>
+      )}
+      {!isOrgLoading && !activeOrganizationId && (
+        <p className="shrink-0 text-sm text-muted-foreground">
+          Select an organization to manage setlists.
+        </p>
+      )}
+      <div
+        className="flex shrink-0 flex-wrap items-center gap-3"
+        aria-label="Setlist controls"
+      >
+        <div className="relative min-w-40 flex-1">
+          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
-            placeholder="Search setlists by name..."
+            aria-label="Search setlists"
+            placeholder="Search setlists by name…"
             value={savedSetlistsSearch}
-            onChange={(e) => setSavedSetlistsSearch(e.target.value)}
-            className="pl-10"
+            onChange={(event) => setSavedSetlistsSearch(event.target.value)}
+            className="h-9 pl-9 text-sm"
           />
         </div>
+        <Select
+          value={setlistSort}
+          onValueChange={(value: SetlistSort) => setSetlistSort(value)}
+        >
+          <SelectTrigger
+            aria-label="Sort setlists"
+            className="h-9 w-40 text-xs"
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="newest">Newest first</SelectItem>
+            <SelectItem value="oldest">Oldest first</SelectItem>
+            <SelectItem value="name">Name (A–Z)</SelectItem>
+          </SelectContent>
+        </Select>
+        <div
+          role="group"
+          aria-label="Setlist view"
+          className="flex gap-0.5 rounded-lg border bg-card/50 p-0.5"
+        >
+          <Button
+            type="button"
+            size="icon"
+            variant={setlistView === "grid" ? "default" : "ghost"}
+            className="size-8"
+            aria-label="Grid view"
+            aria-pressed={setlistView === "grid"}
+            onClick={() => setSetlistView("grid")}
+          >
+            <LayoutGrid className="size-4" />
+          </Button>
+          <Button
+            type="button"
+            size="icon"
+            variant={setlistView === "list" ? "default" : "ghost"}
+            className="size-8"
+            aria-label="List view"
+            aria-pressed={setlistView === "list"}
+            onClick={() => setSetlistView("list")}
+          >
+            <List className="size-4" />
+          </Button>
+        </div>
       </div>
-
-      <div className="flex-1 min-h-0 overflow-y-auto p-8 pt-4">
-        {setlists.length === 0 ? (
-          <div className="text-center py-12 text-muted-foreground">
-            <p>No saved setlists yet.</p>
+      <div
+        className="min-h-0 flex-1 overflow-y-auto pr-1"
+        aria-label="Saved setlists"
+      >
+        {setlistsLoading || isOrgLoading ? (
+          <p
+            role="status"
+            className="py-12 text-center text-sm text-muted-foreground"
+          >
+            Loading setlists…
+          </p>
+        ) : !setlists.length ? (
+          <div className="rounded-xl border border-dashed py-12 text-center">
+            <ListMusic className="mx-auto mb-3 size-8 text-primary" />
+            <p className="text-sm text-muted-foreground">
+              No saved setlists yet.
+            </p>
             <Button
+              size="sm"
               className="mt-4"
               variant="outline"
-              disabled={!activeOrganizationId || isOrgLoading}
+              disabled={!activeOrganizationId}
               onClick={startNewSetlist}
             >
-              <Plus className="w-4 h-4 mr-2" />
+              <Plus className="size-4" />
               Create your first setlist
             </Button>
           </div>
-        ) : filteredSavedSetlists.length === 0 ? (
-          <p className="text-sm text-muted-foreground py-8 text-center">
+        ) : !filteredSavedSetlists.length ? (
+          <p className="py-12 text-center text-sm text-muted-foreground">
             No setlists match your search.
           </p>
         ) : (
-          <div className="space-y-4">
-            <div className="columns-1 sm:columns-2 lg:columns-3 gap-6">
-              {setlistsPagination.paginatedItems.map((setlist) => {
-                const isOfflineCached = offlineSetlistIds.includes(
-                  setlist.id,
-                );
-                const resolvedSongs = setlist.songs
-                  .map((songId) => songs.find((s) => s.id === songId))
-                  .filter((s): s is (typeof songs)[number] => Boolean(s));
-
-                return (
-                  <Card
-                    key={setlist.id}
-                    className={cn(
-                      "group hover:shadow-lg transition-shadow cursor-pointer overflow-hidden pt-0 gap-0 break-inside-avoid mb-6",
-                      isOfflineCached && "ring-1 ring-emerald-500/50",
-                    )}
-                    onClick={() => handleEditSetlist(setlist.id)}
-                  >
-                    <div className="relative aspect-video">
-                      {setlist.welcomeSlide?.type === "image" ? (
-                        <img
-                          src={setlist.welcomeSlide.url}
-                          alt=""
-                          className="w-full h-full object-cover"
-                        />
-                      ) : (
-                        <div
-                          className={cn(
-                            "w-full h-full bg-gradient-to-br flex items-center justify-center",
-                            getSetlistGradient(setlist.id),
-                          )}
-                        >
-                          <ListMusic className="w-10 h-10 text-white/40" />
-                        </div>
-                      )}
-                      <div className="absolute top-2 right-2 flex gap-1.5">
-                        {isOfflineCached ? <OfflineSetlistBadge /> : null}
-                        {setlist.welcomeSlide ? (
-                          <Badge className="bg-black/50 text-white border-0 backdrop-blur-sm">
-                            Welcome slide
-                          </Badge>
-                        ) : null}
-                      </div>
-                      <div className="absolute bottom-2 left-2">
-                        <Badge className="bg-black/50 text-white border-0 backdrop-blur-sm">
-                          {setlist.songs.length}{" "}
-                          {setlist.songs.length === 1 ? "song" : "songs"}
-                        </Badge>
-                      </div>
-                      <div className="absolute inset-0 flex items-start justify-end gap-1.5 p-2 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity bg-gradient-to-b from-black/40 via-transparent to-transparent">
-                        <Tooltip>
-                          <TooltipTrigger asChild>
-                            <Button
-                              size="icon"
-                              className="h-9 w-9 bg-black/50 hover:bg-black/70 text-white"
-                              disabled={!isOnline && !isOfflineCached}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                void handleDownloadSetlistForOffline(
-                                  setlist.id,
-                                );
-                              }}
-                            >
-                              {isOfflineCached ? (
-                                <Check className="w-4 h-4" />
-                              ) : (
-                                <Download className="w-4 h-4" />
-                              )}
-                            </Button>
-                          </TooltipTrigger>
-                          <TooltipContent>
-                            {isOfflineCached
-                              ? "Downloaded for offline"
-                              : "Download for offline"}
-                          </TooltipContent>
-                        </Tooltip>
-                        <Button
-                          size="icon"
-                          className="h-9 w-9 bg-black/50 hover:bg-black/70 text-white"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleEditSetlist(setlist.id);
-                          }}
-                        >
-                          <Edit className="w-4 h-4" />
-                        </Button>
-                      </div>
-                    </div>
-                    <CardContent className="p-4 space-y-3">
-                      <div>
-                        <h3 className="font-semibold truncate">
-                          {setlist.name}
-                        </h3>
-                        <p className="text-xs text-muted-foreground">
-                          {setlist.updatedAt
-                            ? `Updated ${format(parseISO(setlist.updatedAt), "MMM d, yyyy")}`
-                            : "—"}
-                        </p>
-                      </div>
-                      <div className="space-y-1">
-                        {resolvedSongs.length === 0 ? (
-                          <p className="text-xs text-muted-foreground italic">
-                            No songs yet
-                          </p>
-                        ) : (
-                          resolvedSongs.map((song, index) => (
-                            <p
-                              key={song.id}
-                              className="text-xs text-muted-foreground truncate"
-                            >
-                              {index + 1}. {song.title}
-                              {song.artist ? ` (${song.artist})` : ""}
-                            </p>
-                          ))
-                        )}
-                      </div>
-                    </CardContent>
-                  </Card>
-                );
-              })}
-            </div>
-            <ListPagination
-              page={setlistsPagination.page}
-              totalPages={setlistsPagination.totalPages}
-              totalItems={setlistsPagination.totalItems}
-              rangeStart={setlistsPagination.rangeStart}
-              rangeEnd={setlistsPagination.rangeEnd}
-              pageSize={setlistsPagination.pageSize}
-              onPageChange={setlistsPagination.setPage}
-              onPageSizeChange={setlistsPagination.setPageSize}
-            />
+          <div
+            className={cn(
+              "grid items-stretch gap-4",
+              setlistView === "grid"
+                ? "grid-cols-1 xl:grid-cols-2"
+                : "grid-cols-1",
+            )}
+          >
+            {setlistsPagination.paginatedItems.map((setlist) => (
+              <SetlistSummaryCard
+                key={setlist.id}
+                setlist={setlist}
+                songs={songs}
+                serviceDate={
+                  schedules.find(
+                    (schedule) => schedule.setlistId === setlist.id,
+                  )?.date
+                }
+                offline={offlineSetlistIds.includes(setlist.id)}
+                online={isOnline}
+                onEdit={() => handleEditSetlist(setlist.id)}
+                onDownload={() =>
+                  void handleDownloadSetlistForOffline(setlist.id)
+                }
+                onDelete={() => requestDelete(setlist.id, setlist.name)}
+              />
+            ))}
           </div>
         )}
       </div>
+      {filteredSavedSetlists.length > 0 && (
+        <div className="shrink-0 border-t pt-1">
+          <ListPagination
+            page={setlistsPagination.page}
+            totalPages={setlistsPagination.totalPages}
+            totalItems={setlistsPagination.totalItems}
+            rangeStart={setlistsPagination.rangeStart}
+            rangeEnd={setlistsPagination.rangeEnd}
+            pageSize={setlistsPagination.pageSize}
+            onPageChange={setlistsPagination.setPage}
+            onPageSizeChange={setlistsPagination.setPageSize}
+          />
+        </div>
+      )}
     </div>
   );
 }

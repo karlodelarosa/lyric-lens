@@ -1,27 +1,20 @@
+import { MobileNavigation } from "./MobileNavigation";
+import { navigationGroups, liveNav, secondaryNavigation } from "./navigation";
+import { useMobileViewport } from "../../lib/useMobileViewport";
 import { Outlet, Link, useLocation, useNavigate } from "react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@frontend/contexts/AuthContext";
 import { useOrganization } from "@frontend/contexts/OrganizationContext";
 import { useTheme } from "../../contexts/ThemeContext";
 import {
-  Home,
-  Music,
-  List,
-  GitBranch,
-  Megaphone,
-  Calendar,
   Play,
-  ChevronRight,
-  BookOpen,
   Sun,
   Moon,
-  Globe,
   PanelLeftClose,
   PanelLeftOpen,
   Eye,
   User,
   LogOut,
-  Trash2,
 } from "lucide-react";
 import { Button } from "../ui/button";
 import {
@@ -64,30 +57,16 @@ export function RootLayout() {
     setActiveOrganizationId,
   } = useOrganization();
   const { theme, setTheme } = useTheme();
+  const shell = useRef<HTMLDivElement>(null);
+  useMobileViewport(shell);
   const displayName = user?.displayName ?? "User";
   const initials = getInitials(displayName);
-  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(
+    () =>
+      typeof window !== "undefined" &&
+      window.matchMedia("(max-width: 767px)").matches,
+  );
   const [showCollapseHint, setShowCollapseHint] = useState(false);
-
-  const mainNavigation = [
-    { name: "Dashboard", href: "/", icon: Home },
-    { name: "Songs", href: "/songs", icon: Music },
-    { name: "Setlists", href: "/setlists", icon: List },
-    { name: "Service Flows", href: "/service-flows", icon: GitBranch },
-    { name: "Announcements", href: "/announcements", icon: Megaphone },
-    { name: "Schedule", href: "/schedule", icon: Calendar },
-  ];
-
-  const liveNav = {
-    name: "Live Mode",
-    href: "/live",
-  };
-
-  const secondaryNavigation = [
-    { name: "How to use", href: "/how-to-use", icon: BookOpen },
-    { name: "Website", href: "/website", icon: Globe },
-    { name: "Trash", href: "/trash", icon: Trash2 },
-  ];
 
   const isActive = (href: string) => {
     if (href === "/") return location.pathname === "/";
@@ -112,291 +91,264 @@ export function RootLayout() {
 
   useEffect(() => {
     const params = new URLSearchParams(location.search);
-    if (params.get("welcome") !== "1") return;
-
-    const user = params.get("user") ?? "Demo User";
-    toast.success(`Welcome, ${user}!`);
+    if (params.get("welcome") !== "1" && params.get("postLogin") !== "1")
+      return;
+    if (params.get("welcome") === "1")
+      toast.success(`Welcome, ${params.get("user") ?? "User"}!`);
+    const defaultMobileLanding =
+      params.get("postLogin") === "1" &&
+      location.pathname === "/" &&
+      window.matchMedia("(max-width:767px)").matches;
+    params.delete("postLogin");
     params.delete("welcome");
     params.delete("user");
     const nextSearch = params.toString();
     navigate(
       {
-        pathname: location.pathname,
+        pathname: defaultMobileLanding ? "/songs" : location.pathname,
         search: nextSearch ? `?${nextSearch}` : "",
+        hash: location.hash,
       },
       { replace: true },
     );
-  }, [location.pathname, location.search, navigate]);
+  }, [location.pathname, location.search, location.hash, navigate]);
 
-  return (
-    <div className="flex flex-col h-screen bg-background">
-      <OfflineBanner />
-      <div className="flex flex-1 min-h-0">
-      {/* Sidebar */}
-      <aside
+  const renderLink = (item: (typeof secondaryNavigation)[number]) => {
+    const Icon = item.icon;
+    return (
+      <Link
+        key={item.href}
+        to={item.href}
+        aria-label={item.name}
+        aria-current={isActive(item.href) ? "page" : undefined}
+        title={isSidebarCollapsed ? item.name : undefined}
         className={cn(
-          "border-r bg-card/50 backdrop-blur-sm flex flex-col transition-all duration-300",
-          isSidebarCollapsed ? "w-20" : "w-64",
+          "flex min-h-9 items-center rounded-lg px-3 py-2 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          isSidebarCollapsed ? "justify-center" : "gap-2.5",
+          isActive(item.href)
+            ? "bg-primary text-primary-foreground shadow-sm"
+            : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
         )}
       >
-        <div className="p-5 border-b">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
+        <Icon className="size-4 shrink-0" />
+        {!isSidebarCollapsed && <span>{item.name}</span>}
+      </Link>
+    );
+  };
+
+  return (
+    <div
+      ref={shell}
+      className="app-shell flex h-dvh min-w-0 flex-col overflow-hidden bg-background"
+    >
+      <OfflineBanner />
+      <MobileNavigation />
+      <div className="flex min-h-0 min-w-0 flex-1">
+        <aside
+          className={cn(
+            "hidden shrink-0 flex-col border-r bg-card/50 backdrop-blur-sm transition-[width] duration-200 md:flex",
+            isSidebarCollapsed ? "w-16" : "w-56",
+          )}
+        >
+          <div className="shrink-0 border-b p-3">
+            <div className="flex items-center justify-between">
               <div className="relative">
                 {showCollapseHint && (
-                  <span className="absolute -inset-1 rounded-full border border-primary/40 animate-ping" />
+                  <span className="absolute -inset-1 rounded-full border border-primary/40 motion-safe:animate-ping" />
                 )}
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="relative z-[1] h-8 w-8"
+                  className="relative size-7"
+                  aria-label={
+                    isSidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"
+                  }
+                  aria-expanded={!isSidebarCollapsed}
                   onClick={() => {
                     setIsSidebarCollapsed((prev) => !prev);
                     setShowCollapseHint(false);
                   }}
                 >
                   {isSidebarCollapsed ? (
-                    <PanelLeftOpen className="w-4 h-4" />
+                    <PanelLeftOpen className="size-4" />
                   ) : (
-                    <PanelLeftClose className="w-4 h-4" />
+                    <PanelLeftClose className="size-4" />
                   )}
                 </Button>
               </div>
+              {!isSidebarCollapsed && (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="size-7"
+                  aria-label={
+                    theme === "dark"
+                      ? "Switch to light mode"
+                      : "Switch to dark mode"
+                  }
+                  onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+                >
+                  {theme === "dark" ? (
+                    <Sun className="size-4" />
+                  ) : (
+                    <Moon className="size-4" />
+                  )}
+                </Button>
+              )}
             </div>
-            {!isSidebarCollapsed && (
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-                className="h-8 w-8"
-                title={
-                  theme === "dark"
-                    ? "Switch to light mode"
-                    : "Switch to dark mode"
-                }
-              >
-                {theme === "dark" ? (
-                  <Sun className="w-4 h-4" />
+            <div
+              className={cn(
+                "mt-3 flex items-center gap-2 pb-1",
+                isSidebarCollapsed && "justify-center",
+              )}
+            >
+              <div className="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary text-primary-foreground">
+                {activeOrganization?.logoUrl ? (
+                  <img
+                    src={activeOrganization.logoUrl}
+                    alt={`${activeOrganization.name} logo`}
+                    className="size-full object-contain"
+                  />
                 ) : (
-                  <Moon className="w-4 h-4" />
+                  <Eye className="size-5" />
                 )}
-              </Button>
-            )}
-          </div>
-          <div
-            className={cn(
-              "flex items-center gap-2 mt-3",
-              isSidebarCollapsed && "justify-center",
-            )}
-          >
-            <div className="w-8 h-8 rounded-lg overflow-hidden flex items-center justify-center shrink-0">
-              {activeOrganization?.logoUrl ? (
-                <img
-                  src={activeOrganization.logoUrl}
-                  alt={`${activeOrganization.name} logo`}
-                  className="h-full w-full object-contain"
-                />
-              ) : (
-                <div className="w-full h-full bg-primary flex items-center justify-center">
-                  <Eye className="w-5 h-5 text-primary-foreground" />
+              </div>
+              {!isSidebarCollapsed && (
+                <div className="min-w-0">
+                  <p className="truncate text-base font-semibold leading-tight">
+                    {sidebarTitle}
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-muted-foreground">
+                    Worship Platform
+                  </p>
                 </div>
               )}
             </div>
-            {!isSidebarCollapsed && (
-              <div>
-                <h1 className="font-semibold text-lg truncate">
-                  {sidebarTitle}
-                </h1>
-                <p className="text-xs text-muted-foreground">
-                  Worship Platform
-                </p>
-              </div>
-            )}
           </div>
-        </div>
-
-        <nav className="flex-1 p-4 flex flex-col gap-1 min-h-0">
-          <div className="space-y-1.5">
-            {mainNavigation.map((item) => {
-              const Icon = item.icon;
-              const active = isActive(item.href);
-              return (
-                <Link
-                  key={item.name}
-                  to={item.href}
-                  className={cn(
-                    "flex items-center px-3 py-2.5 rounded-lg transition-all duration-200",
-                    isSidebarCollapsed ? "justify-center" : "gap-3",
-                    active
-                      ? "bg-primary text-primary-foreground shadow-[var(--shadow-glow)]"
-                      : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
-                  )}
-                  title={isSidebarCollapsed ? item.name : undefined}
-                >
-                  <Icon className="w-5 h-5 shrink-0" />
-                  {!isSidebarCollapsed && (
-                    <span className="font-medium">{item.name}</span>
-                  )}
-                </Link>
-              );
-            })}
-          </div>
-
-          <div
-            className={cn(
-              "pt-3",
-              !isSidebarCollapsed && "border-t border-border/80 mt-2 px-1",
-            )}
+          <nav
+            aria-label="Primary navigation"
+            className="flex min-h-0 flex-1 flex-col overflow-y-auto px-2 py-3"
           >
-            {!isSidebarCollapsed && (
-              <p className="px-2 pb-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+            {navigationGroups.map((group, index) => (
+              <div
+                key={group.label}
+                className={cn(index > 0 && "mt-3 border-t pt-3")}
+              >
+                <p
+                  className={cn(
+                    "px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground",
+                    isSidebarCollapsed && "sr-only",
+                  )}
+                >
+                  {group.label}
+                </p>
+                <div className="space-y-0.5">{group.items.map(renderLink)}</div>
+              </div>
+            ))}
+            <div className="mt-3 border-t pt-3">
+              <p
+                className={cn(
+                  "px-3 pb-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground",
+                  isSidebarCollapsed && "sr-only",
+                )}
+              >
                 Present
               </p>
-            )}
-            <Button
-              asChild
-              size={isSidebarCollapsed ? "icon" : "lg"}
-              className={cn(
-                "w-full cursor-pointer font-semibold transition-all",
-                "bg-primary hover:bg-primary/90",
-                "text-primary-foreground",
-                "shadow-[var(--shadow-glow)] hover:shadow-[0_0_36px_-6px_var(--primary)] hover:-translate-y-0.5",
-                "active:translate-y-0 active:shadow-[var(--shadow-glow)]",
-                "border border-primary-foreground/20",
-                isSidebarCollapsed
-                  ? "h-12 w-12 rounded-xl"
-                  : "h-auto py-3.5 rounded-xl justify-between gap-2",
-                isActive(liveNav.href) &&
-                  "ring-2 ring-primary-foreground/40 ring-offset-2 ring-offset-card",
-              )}
-            >
               <Link
                 to={liveNav.href}
-                title={isSidebarCollapsed ? liveNav.name : undefined}
-              >
-                {isSidebarCollapsed ? (
-                  <Play className="w-5 h-5 fill-current" />
-                ) : (
-                  <>
-                    <span className="flex items-center gap-2.5 min-w-0 text-primary-foreground">
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary-foreground/20">
-                        <Play className="w-4 h-4 fill-current" />
-                      </span>
-                      <span className="flex flex-col items-start text-left leading-tight">
-                        <span className="text-base font-bold">
-                          Open Live Mode
-                        </span>
-                        <span className="text-[11px] font-normal opacity-90">
-                          Control & project
-                        </span>
-                      </span>
-                    </span>
-                  </>
-                )}
-              </Link>
-            </Button>
-          </div>
-
-          <div className="space-y-1 mt-auto pt-3">
-            {secondaryNavigation.map((item) => {
-              const Icon = item.icon;
-              const active = isActive(item.href);
-              return (
-                <Link
-                  key={item.name}
-                  to={item.href}
-                  className={cn(
-                    "flex items-center px-3 py-2 rounded-lg transition-all duration-200 text-sm",
-                    isSidebarCollapsed ? "justify-center" : "gap-3",
-                    active
-                      ? "bg-accent text-accent-foreground font-medium"
-                      : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
-                  )}
-                  title={isSidebarCollapsed ? item.name : undefined}
-                >
-                  <Icon className="w-4 h-4 shrink-0" />
-                  {!isSidebarCollapsed && <span>{item.name}</span>}
-                </Link>
-              );
-            })}
-          </div>
-        </nav>
-
-        {organizations.length > 1 && !isSidebarCollapsed && (
-          <div className="px-4 pb-2">
-            <Select
-              value={activeOrganizationId ?? undefined}
-              onValueChange={setActiveOrganizationId}
-            >
-              <SelectTrigger className="w-full">
-                <SelectValue placeholder="Organization" />
-              </SelectTrigger>
-              <SelectContent>
-                {organizations.map((org) => (
-                  <SelectItem key={org.id} value={org.id}>
-                    {org.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            {activeOrganization && (
-              <p className="text-xs text-muted-foreground mt-1 truncate">
-                {activeOrganization.name}
-              </p>
-            )}
-          </div>
-        )}
-
-        <div className="p-4 border-t">
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="outline"
-                size="sm"
+                aria-label="Open Live Mode"
+                title={isSidebarCollapsed ? "Open Live Mode" : undefined}
+                aria-current={isActive(liveNav.href) ? "page" : undefined}
                 className={cn(
-                  "w-full",
-                  isSidebarCollapsed
-                    ? "justify-center px-2"
-                    : "justify-between",
+                  "flex min-h-10 items-center rounded-xl bg-primary px-3 py-2 text-[13px] font-semibold text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+                  isSidebarCollapsed ? "justify-center" : "gap-2",
+                  isActive(liveNav.href) &&
+                    "ring-2 ring-primary/40 ring-offset-2 ring-offset-background",
                 )}
-                title={isSidebarCollapsed ? "Account" : undefined}
               >
-                <div className="flex items-center gap-2 overflow-hidden">
-                  <Avatar className="size-6">
-                    <AvatarFallback className="text-[11px]">
-                      {initials}
-                    </AvatarFallback>
-                  </Avatar>
-                  {!isSidebarCollapsed && (
-                    <span className="truncate">{displayName}</span>
-                  )}
-                </div>
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent
-              align={isSidebarCollapsed ? "center" : "start"}
-              side="top"
-              className="w-48"
-            >
-              <DropdownMenuLabel>Account</DropdownMenuLabel>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={() => navigate("/profile")}>
-                <User className="h-4 w-4" />
-                Profile
-              </DropdownMenuItem>
-              <DropdownMenuItem variant="destructive" onClick={() => logout()}>
-                <LogOut className="h-4 w-4" />
-                Logout
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-      </aside>
-
-      {/* Main Content */}
-      <main className="flex-1 overflow-auto lg:max-w-[1500px] lg:mx-auto">
-        <Outlet />
-      </main>
+                <span className="flex size-6 shrink-0 items-center justify-center rounded-lg bg-white/20">
+                  <Play className="size-3.5 fill-current" />
+                </span>
+                {!isSidebarCollapsed && <span>Open Live Mode</span>}
+              </Link>
+            </div>
+            <div className="mt-auto pt-4">
+              <div className="space-y-0.5 border-t pt-3">
+                {secondaryNavigation.map(renderLink)}
+              </div>
+            </div>
+          </nav>
+          {organizations.length > 1 && !isSidebarCollapsed && (
+            <div className="shrink-0 px-3 pb-2">
+              <Select
+                value={activeOrganizationId ?? undefined}
+                onValueChange={setActiveOrganizationId}
+              >
+                <SelectTrigger
+                  aria-label="Organization"
+                  className="h-8 w-full text-xs"
+                >
+                  <SelectValue placeholder="Organization" />
+                </SelectTrigger>
+                <SelectContent>
+                  {organizations.map((org) => (
+                    <SelectItem key={org.id} value={org.id}>
+                      {org.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+          <div className="shrink-0 border-t p-2">
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                aria-label="Account"
+                className={cn(
+                  "flex min-h-9 w-full items-center gap-2 rounded-lg border px-2 py-1.5 text-xs font-medium hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  isSidebarCollapsed && "justify-center",
+                )}
+              >
+                <Avatar className="size-6 shrink-0">
+                  <AvatarFallback className="text-[10px]">
+                    {initials}
+                  </AvatarFallback>
+                </Avatar>
+                {!isSidebarCollapsed && (
+                  <span className="truncate">{displayName}</span>
+                )}
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                align={isSidebarCollapsed ? "center" : "start"}
+                side="top"
+                className="w-44"
+              >
+                <DropdownMenuLabel>Account</DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onSelect={() => navigate("/profile")}>
+                  <User className="size-4" />
+                  Profile
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  variant="destructive"
+                  onSelect={() => logout()}
+                >
+                  <LogOut className="size-4" />
+                  Logout
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        </aside>
+        <main
+          className={cn(
+            "min-h-0 min-w-0 flex-1 overflow-auto",
+            !location.pathname.startsWith("/live") &&
+              "lg:mx-auto lg:max-w-[1500px]",
+          )}
+        >
+          <Outlet />
+        </main>
       </div>
     </div>
   );

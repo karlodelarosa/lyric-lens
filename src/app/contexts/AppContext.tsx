@@ -1,3 +1,5 @@
+import { apiPatch } from "@frontend/lib/api/client";
+import type { TakenSongBackground } from "../lib/liveSongBackground";
 import React, {
   createContext,
   useCallback,
@@ -253,6 +255,7 @@ export type CountdownState = {
 } | null;
 
 interface LiveState {
+  songBackgroundOverride?: TakenSongBackground | null;
   isLive: boolean;
   slideMode: SlideMode;
   currentServiceFlowId: string | null;
@@ -324,6 +327,7 @@ interface AppContextType {
   refreshServiceFlows: () => Promise<void>;
   addSong: (song: NewSongInput) => Promise<void>;
   updateSong: (id: string, song: NewSongInput) => Promise<void>;
+  updateSongBackgroundDefault: (id: string, url: string) => Promise<void>;
   deleteSong: (id: string) => Promise<void>;
   addSetlist: (input: NewSetlistInput) => Promise<void>;
   updateSetlist: (id: string, input: UpdateSetlistInput) => Promise<void>;
@@ -641,7 +645,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       } catch (error) {
         setSongs([]);
         setSongsError(
-          error instanceof Error ? error.message : "Failed to load offline songs",
+          error instanceof Error
+            ? error.message
+            : "Failed to load offline songs",
         );
       } finally {
         setSongsLoading(false);
@@ -862,7 +868,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
       window.removeEventListener("online", handleConnectivityChange);
       window.removeEventListener("offline", handleConnectivityChange);
     };
-  }, [activeOrganizationId, refreshOfflineStatus, refreshSetlists, refreshSongs]);
+  }, [
+    activeOrganizationId,
+    refreshOfflineStatus,
+    refreshSetlists,
+    refreshSongs,
+  ]);
 
   React.useEffect(() => {
     const saved = readLiveStateFromStorage();
@@ -977,6 +988,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
     });
 
     setSongs((prev) => [...prev, mapSongDto(created)]);
+  };
+
+  const updateSongBackgroundDefault = async (id: string, url: string) => {
+    if (!activeOrganizationId) throw new Error("No organization selected");
+    const result = await apiPatch<{ backgroundVideoUrl: string }>(
+      `/api/organizations/${activeOrganizationId}/songs/${id}/background`,
+      { url },
+    );
+    setSongs((previous) =>
+      previous.map((song) =>
+        song.id === id
+          ? { ...song, backgroundVideoUrl: result.backgroundVideoUrl }
+          : song,
+      ),
+    );
   };
 
   const updateSong = async (id: string, song: NewSongInput) => {
@@ -1431,6 +1457,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         refreshServiceFlows,
         addSong,
         updateSong,
+        updateSongBackgroundDefault,
         deleteSong,
         addSetlist,
         updateSetlist,
