@@ -1,3 +1,4 @@
+import { MobileLyricsEditor } from "./MobileLyricsEditor";
 import type { MobileSongFormSection } from "../../lib/mobileSongUtils";
 import { SONG_SECTION_OPTIONS } from "../../lib/songEditorUtils";
 import {
@@ -16,10 +17,12 @@ export function SongSectionFields({
   section,
   onChange,
   compact = false,
+  disabled = false,
 }: {
   section: MobileSongFormSection;
   onChange: (patch: Partial<MobileSongFormSection>) => void;
   compact?: boolean;
+  disabled?: boolean;
 }) {
   const prefix = `section-${section.id}`;
   return (
@@ -87,17 +90,21 @@ export function SongSectionFields({
       >
         Lyrics
       </Label>
-      <Textarea
-        id={`${prefix}-lyrics`}
-        value={section.lyrics}
-        onChange={(event) => onChange({ lyrics: event.target.value })}
-        className={
-          compact
-            ? "min-h-36 resize-y text-base leading-6"
-            : "min-h-64 flex-1 resize-none text-sm leading-6"
-        }
-        placeholder="Enter lyrics for this section…"
-      />
+      {compact ? (
+        <MobileLyricsEditor
+          section={section}
+          disabled={disabled}
+          onChange={(lyrics) => onChange({ lyrics })}
+        />
+      ) : (
+        <Textarea
+          id={`${prefix}-lyrics`}
+          value={section.lyrics}
+          onChange={(event) => onChange({ lyrics: event.target.value })}
+          className="min-h-64 flex-1 resize-none text-sm leading-6"
+          placeholder="Enter lyrics for this section…"
+        />
+      )}
     </div>
   );
 }

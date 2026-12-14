@@ -23,6 +23,7 @@ import {
   sectionLabel,
 } from "../../lib/songEditorUtils";
 import { getSectionIntensity } from "../../lib/sectionIntensity";
+import { PasteFullLyricsDialog } from "./PasteFullLyricsDialog";
 import { SongSectionRow } from "./SongSectionRow";
 import { SongBackgroundField } from "./SongBackgroundField";
 import { VideoBackground } from "../live/VideoBackground";
@@ -66,6 +67,7 @@ export function SongEditor({ song }: { song?: Song }) {
   const [saving, setSaving] = useState(false);
   const [uploads, setUploads] = useState(0);
   const [error, setError] = useState("");
+  const [pasteOpen, setPasteOpen] = useState(false);
   const [removingId, setRemovingId] = useState<string | null>(null);
   const selected =
     draft.sections.find((section) => section.id === selectedId) ??
@@ -338,16 +340,26 @@ export function SongEditor({ song }: { song?: Song }) {
                 onUploadBusy={onUploadBusy}
               />
               <section aria-label="Song sections" className="min-w-0 space-y-3">
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <h2 className="text-lg font-bold">Song sections</h2>
-                  <Button
-                    type="button"
-                    className="min-h-11 gap-1.5 px-3 text-sm"
-                    onClick={addSection}
-                  >
-                    <Plus className="size-4" />
-                    Add section
-                  </Button>
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="min-h-11 px-3 text-sm"
+                      onClick={() => setPasteOpen(true)}
+                    >
+                      Paste Full Lyrics
+                    </Button>
+                    <Button
+                      type="button"
+                      className="min-h-11 gap-1.5 px-3 text-sm"
+                      onClick={addSection}
+                    >
+                      <Plus className="size-4" />
+                      Add section
+                    </Button>
+                  </div>
                 </div>
                 <div className="space-y-2" data-section-list>
                   {draft.sections.map((section, index) => (
@@ -376,6 +388,7 @@ export function SongEditor({ song }: { song?: Song }) {
                       <SongSectionFields
                         section={section}
                         compact
+                        disabled={saving || organizationChanged}
                         onChange={(patch) => patchSection(section.id, patch)}
                       />
                       <SongSectionSettingsDisclosure
@@ -419,16 +432,27 @@ export function SongEditor({ song }: { song?: Song }) {
                     />
                   ))}
                 </div>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  className="mt-3 h-8 w-full text-xs"
-                  onClick={addSection}
-                >
-                  <Plus className="size-3.5" />
-                  Add section
-                </Button>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="h-8 flex-1 text-xs"
+                    onClick={addSection}
+                  >
+                    <Plus className="size-3.5" />
+                    Add section
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="h-8 flex-1 text-xs"
+                    onClick={() => setPasteOpen(true)}
+                  >
+                    Paste Full Lyrics
+                  </Button>
+                </div>
               </section>
               <section
                 aria-label="Selected section editor"
@@ -564,6 +588,26 @@ export function SongEditor({ song }: { song?: Song }) {
             {saving ? "Saving…" : song ? "Save changes" : "Save song"}
           </Button>
         </footer>
+        <PasteFullLyricsDialog
+          open={pasteOpen}
+          onOpenChange={setPasteOpen}
+          disabled={saving || organizationChanged || uploads > 0}
+          sectionCount={draft.sections.length}
+          onImport={(parsed, replace) => {
+            const sections = parsed.map((section) => ({
+              ...createEmptyMobileSongSection(crypto.randomUUID()),
+              ...section,
+            }));
+            setDraft((previous) => ({
+              ...previous,
+              sections: replace
+                ? sections
+                : [...previous.sections, ...sections],
+            }));
+            setSelectedId(sections[0].id);
+            setMobileOpenId(sections[0].id);
+          }}
+        />
         <AlertDialog open={blocker.state === "blocked"}>
           <AlertDialogContent className="song-editor-dialog [&_button]:min-h-11 md:[&_button]:min-h-9">
             <AlertDialogHeader>

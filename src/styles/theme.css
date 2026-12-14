@@ -535,3 +535,24 @@
     min-height: 44px;
   }
 }
+
+/* Keep lyric entry inside the visible area above the mobile keyboard. */
+.focused-lyrics-input {
+  field-sizing: fixed;
+}
+@media (max-width: 767px) {
+  .mobile-lyrics-dialog {
+    top: var(--app-viewport-top, 0px);
+    left: 0;
+    width: 100%;
+    max-width: none;
+    height: var(--app-viewport-height, 100dvh);
+    max-height: var(--app-viewport-height, 100dvh);
+    transform: none;
+    translate: none;
+    border: 0;
+    border-radius: 0;
+    padding-bottom: env(safe-area-inset-bottom);
+    animation: none;
+  }
+}
