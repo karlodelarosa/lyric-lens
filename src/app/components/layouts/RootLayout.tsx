@@ -1,3 +1,8 @@
+import {
+  ChristmasSnow,
+  ChristmasStocking,
+  useChristmasTheme,
+} from "../ChristmasTheme";
 import { MobileNavigation } from "./MobileNavigation";
 import { navigationGroups, liveNav, secondaryNavigation } from "./navigation";
 import { useMobileViewport } from "../../lib/useMobileViewport";
@@ -48,6 +53,8 @@ function getInitials(name: string) {
 
 export function RootLayout() {
   const location = useLocation();
+  const christmas = useChristmasTheme();
+  const isLive = location.pathname.startsWith("/live");
   const navigate = useNavigate();
   const { user, logout } = useAuth();
   const {
@@ -139,6 +146,8 @@ export function RootLayout() {
   return (
     <div
       ref={shell}
+      data-christmas={christmas.active ? "true" : undefined}
+      data-seasonal-motion={christmas.hidden || isLive ? "off" : "on"}
       className="app-shell flex h-dvh min-w-0 flex-col overflow-hidden bg-background"
     >
       <OfflineBanner />
@@ -146,7 +155,7 @@ export function RootLayout() {
       <div className="flex min-h-0 min-w-0 flex-1">
         <aside
           className={cn(
-            "hidden shrink-0 flex-col border-r bg-card/50 backdrop-blur-sm transition-[width] duration-200 md:flex",
+            "christmas-sidebar relative hidden shrink-0 flex-col border-r bg-card/50 backdrop-blur-sm transition-[width] duration-200 md:flex",
             isSidebarCollapsed ? "w-16" : "w-56",
           )}
         >
@@ -300,7 +309,8 @@ export function RootLayout() {
               </Select>
             </div>
           )}
-          <div className="shrink-0 border-t p-2">
+          <div className="relative shrink-0 border-t p-2">
+            {christmas.active && <ChristmasStocking />}
             <DropdownMenu>
               <DropdownMenuTrigger
                 aria-label="Account"
@@ -342,11 +352,12 @@ export function RootLayout() {
         </aside>
         <main
           className={cn(
-            "min-h-0 min-w-0 flex-1 overflow-auto",
+            "christmas-main relative isolate min-h-0 min-w-0 flex-1 overflow-auto",
             !location.pathname.startsWith("/live") &&
               "lg:mx-auto lg:max-w-[1500px]",
           )}
         >
+          {christmas.active && !isLive && <ChristmasSnow />}
           <Outlet />
         </main>
       </div>

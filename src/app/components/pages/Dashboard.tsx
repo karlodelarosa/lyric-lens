@@ -156,7 +156,7 @@ export function Dashboard() {
       </section>
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
         <section
-          className="min-w-0 rounded-xl border bg-card/70 p-4"
+          className="christmas-snow-card min-w-0 rounded-xl border bg-card/70 p-4"
           aria-label="Latest setlist"
         >
           <h2 className="mb-3 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
@@ -252,7 +252,7 @@ export function Dashboard() {
             </div>
           )}
         </section>
-        <section className="min-w-0 rounded-xl border bg-card/70 p-4">
+        <section className="christmas-snow-card min-w-0 rounded-xl border bg-card/70 p-4">
           <h2 className="mb-3 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
             Prepare for a service
           </h2>
@@ -337,7 +337,7 @@ export function Dashboard() {
         </p>
       ) : null}
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
-        <section className="min-w-0 rounded-xl border bg-card/70 px-4 py-3">
+        <section className="christmas-snow-card min-w-0 rounded-xl border bg-card/70 px-4 py-3">
           <h2 className="mb-2 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
             Recent work
           </h2>
@@ -370,7 +370,7 @@ export function Dashboard() {
             </p>
           )}
         </section>
-        <section className="min-w-0 rounded-xl border bg-card/70 px-4 py-3">
+        <section className="christmas-snow-card min-w-0 rounded-xl border bg-card/70 px-4 py-3">
           <h2 className="mb-3 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
             Library
           </h2>

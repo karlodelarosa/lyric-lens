@@ -1,0 +1,104 @@
+/* Scoped to the workspace: presentation output keeps its original tokens. */
+.app-shell[data-christmas="true"] {
+  --christmas-cranberry: #c12735;
+  --christmas-snow: #fbfcff;
+  --christmas-evening: #a4b5cd;
+  --christmas-content-muted: #45465a;
+  --primary: var(--christmas-cranberry);
+  --primary-foreground: #fff;
+  --ring: var(--christmas-cranberry);
+  --sidebar-primary: var(--christmas-cranberry);
+  --sidebar-primary-foreground: #fff;
+  --sidebar-ring: var(--christmas-cranberry);
+  --chart-1: var(--christmas-cranberry);
+  --accent: #f8e9ec;
+  --secondary: #f8e9ec;
+  --shadow-glow: 0 0 20px -8px rgb(193 39 53 / 32%);
+}
+.dark .app-shell[data-christmas="true"] {
+  --christmas-evening: #202e43;
+  --christmas-content-muted: #a6a3b5;
+  --accent: #352128;
+  --secondary: #302027;
+}
+.app-shell[data-christmas="true"] .christmas-main {
+  background-color: var(--christmas-evening);
+  --muted-foreground: var(--christmas-content-muted);
+}
+.app-shell[data-christmas="true"]
+  :is([data-slot="button"].bg-primary, nav a.bg-primary),
+.app-shell[data-christmas="true"] .christmas-snow-card {
+  position: relative;
+}
+.app-shell[data-christmas="true"]
+  :is([data-slot="button"].bg-primary, nav a.bg-primary)::before,
+.app-shell[data-christmas="true"] .christmas-snow-card::before {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  z-index: 2;
+  inset: -6px -1px auto;
+  height: 15px;
+  background: url("/seasonal/snow-cap.svg") center / 100% 100% no-repeat;
+}
+.app-shell[data-christmas="true"] .christmas-snow-card::before {
+  height: 24px;
+  background-image: url("/seasonal/card-snow-cap.svg");
+}
+.christmas-stocking {
+  position: absolute;
+  right: 5px;
+  top: -43px;
+  width: 25px;
+  height: 36px;
+  pointer-events: none;
+}
+.christmas-snow {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 2;
+}
+.christmas-snow > span {
+  position: absolute;
+  top: -8px;
+  width: var(--snow-size);
+  height: var(--snow-size);
+  border-radius: 50%;
+  background: var(--christmas-snow);
+  opacity: 0;
+}
+@keyframes christmas-snowfall {
+  0% {
+    transform: translate3d(0, 0, 0);
+    opacity: 0;
+  }
+  10%,
+  85% {
+    opacity: 0.8;
+  }
+  100% {
+    transform: translate3d(var(--snow-drift), 100dvh, 0);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-seasonal-motion="on"] .christmas-snow > span {
+    animation: christmas-snowfall var(--snow-duration) var(--snow-delay) linear
+      infinite;
+  }
+}
+@media print {
+  .christmas-snow,
+  .christmas-stocking,
+  .app-shell[data-christmas="true"]
+    :is(
+      [data-slot="button"].bg-primary,
+      nav a.bg-primary,
+      .christmas-snow-card
+    )::before {
+    display: none;
+  }
+}
