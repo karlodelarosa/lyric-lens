@@ -1200,7 +1200,7 @@ export function ServiceFlowBuilder() {
         )}
         <div className="grid min-h-0 flex-1 gap-3 md:grid-cols-[240px_minmax(0,1fr)] xl:grid-cols-[260px_minmax(0,1fr)]">
           <aside
-            className="flex min-h-0 flex-col rounded-xl border bg-card/60 p-3"
+            className="christmas-snow-card flex min-h-0 flex-col rounded-xl border bg-card/60 p-3"
             aria-label="Saved flows"
           >
             <h2 className="mb-3 text-base font-bold">Saved flows</h2>
@@ -1303,7 +1303,7 @@ export function ServiceFlowBuilder() {
             </div>
           </aside>
           <section
-            className="flex min-h-0 min-w-0 flex-col rounded-xl border bg-card/60"
+            className="christmas-snow-card flex min-h-0 min-w-0 flex-col rounded-xl border bg-card/60"
             aria-label="Flow workspace"
           >
             {!editorOpen ? (

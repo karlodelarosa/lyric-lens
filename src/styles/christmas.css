@@ -42,7 +42,9 @@
   background: url("/seasonal/snow-cap.svg") center / 100% 100% no-repeat;
 }
 .app-shell[data-christmas="true"] .christmas-snow-card::before {
-  height: 24px;
+  /* Keep the cap visible on cards that clip media or scroll their contents. */
+  inset: 0 0 auto;
+  height: 18px;
   background-image: url("/seasonal/card-snow-cap.svg");
 }
 .christmas-stocking {

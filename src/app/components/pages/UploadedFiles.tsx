@@ -44,7 +44,7 @@ function AssetCard({
   const [previewFailed, setPreviewFailed] = useState(false);
   const Icon = asset.type === "video" ? Film : ImageIcon;
   return (
-    <article className="overflow-hidden rounded-xl border bg-card">
+    <article className="christmas-snow-card overflow-hidden rounded-xl border bg-card">
       <div className="flex aspect-video items-center justify-center overflow-hidden border-b bg-muted/50">
         {previewFailed ? (
           <div className="text-center text-muted-foreground">
