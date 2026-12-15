@@ -40,6 +40,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "../ui/dropdown-menu";
+import { Tooltip, TooltipTrigger, TooltipContent } from "../ui/tooltip";
 import { OfflineBanner } from "../OfflineBanner";
 
 function getInitials(name: string) {
@@ -159,59 +160,19 @@ export function RootLayout() {
             isSidebarCollapsed ? "w-16" : "w-56",
           )}
         >
-          <div className="shrink-0 border-b p-3">
-            <div className="flex items-center justify-between">
-              <div className="relative">
-                {showCollapseHint && (
-                  <span className="absolute -inset-1 rounded-full border border-primary/40 motion-safe:animate-ping" />
+          <div
+            className={cn(
+              "flex shrink-0 items-center border-b",
+              isSidebarCollapsed ? "gap-0.5 p-2" : "gap-2 p-3",
+            )}
+          >
+            <div className="flex min-w-0 flex-1 items-center gap-2">
+              <div
+                className={cn(
+                  "flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary text-primary-foreground",
+                  isSidebarCollapsed ? "size-5" : "size-8",
                 )}
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="relative size-7"
-                  aria-label={
-                    isSidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"
-                  }
-                  aria-expanded={!isSidebarCollapsed}
-                  onClick={() => {
-                    setIsSidebarCollapsed((prev) => !prev);
-                    setShowCollapseHint(false);
-                  }}
-                >
-                  {isSidebarCollapsed ? (
-                    <PanelLeftOpen className="size-4" />
-                  ) : (
-                    <PanelLeftClose className="size-4" />
-                  )}
-                </Button>
-              </div>
-              {!isSidebarCollapsed && (
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="size-7"
-                  aria-label={
-                    theme === "dark"
-                      ? "Switch to light mode"
-                      : "Switch to dark mode"
-                  }
-                  onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-                >
-                  {theme === "dark" ? (
-                    <Sun className="size-4" />
-                  ) : (
-                    <Moon className="size-4" />
-                  )}
-                </Button>
-              )}
-            </div>
-            <div
-              className={cn(
-                "mt-3 flex items-center gap-2 pb-1",
-                isSidebarCollapsed && "justify-center",
-              )}
-            >
-              <div className="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary text-primary-foreground">
+              >
                 {activeOrganization?.logoUrl ? (
                   <img
                     src={activeOrganization.logoUrl}
@@ -219,7 +180,7 @@ export function RootLayout() {
                     className="size-full object-contain"
                   />
                 ) : (
-                  <Eye className="size-5" />
+                  <Eye className={isSidebarCollapsed ? "size-3.5" : "size-5"} />
                 )}
               </div>
               {!isSidebarCollapsed && (
@@ -233,6 +194,41 @@ export function RootLayout() {
                 </div>
               )}
             </div>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className={cn(
+                    "relative shrink-0",
+                    isSidebarCollapsed ? "size-6" : "size-7",
+                  )}
+                  aria-label={
+                    isSidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"
+                  }
+                  aria-expanded={!isSidebarCollapsed}
+                  onClick={() => {
+                    setIsSidebarCollapsed((prev) => !prev);
+                    setShowCollapseHint(false);
+                  }}
+                >
+                  {showCollapseHint && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute -inset-1 rounded-full border border-primary/40 motion-safe:animate-ping"
+                    />
+                  )}
+                  {isSidebarCollapsed ? (
+                    <PanelLeftOpen className="size-4" />
+                  ) : (
+                    <PanelLeftClose className="size-4" />
+                  )}
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="right">
+                {isSidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+              </TooltipContent>
+            </Tooltip>
           </div>
           <nav
             aria-label="Primary navigation"
@@ -309,14 +305,19 @@ export function RootLayout() {
               </Select>
             </div>
           )}
-          <div className="relative shrink-0 border-t p-2">
+          <div
+            className={cn(
+              "relative flex shrink-0 gap-2 border-t p-2",
+              isSidebarCollapsed ? "flex-col items-center" : "items-center",
+            )}
+          >
             {christmas.active && <ChristmasStocking />}
             <DropdownMenu>
               <DropdownMenuTrigger
                 aria-label="Account"
                 className={cn(
-                  "flex min-h-9 w-full items-center gap-2 rounded-lg border px-2 py-1.5 text-xs font-medium hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                  isSidebarCollapsed && "justify-center",
+                  "flex min-h-9 min-w-0 flex-1 items-center gap-2 rounded-lg border px-2 py-1.5 text-xs font-medium hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  isSidebarCollapsed && "w-full justify-center",
                 )}
               >
                 <Avatar className="size-6 shrink-0">
@@ -348,6 +349,32 @@ export function RootLayout() {
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="size-9 shrink-0"
+                  aria-label={
+                    theme === "dark"
+                      ? "Switch to light mode"
+                      : "Switch to dark mode"
+                  }
+                  onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+                >
+                  {theme === "dark" ? (
+                    <Sun className="size-4" />
+                  ) : (
+                    <Moon className="size-4" />
+                  )}
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="right">
+                {theme === "dark"
+                  ? "Switch to light mode"
+                  : "Switch to dark mode"}
+              </TooltipContent>
+            </Tooltip>
           </div>
         </aside>
         <main

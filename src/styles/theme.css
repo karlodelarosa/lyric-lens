@@ -422,7 +422,10 @@
 
 /* Quiet, theme-aware scrollbars. Preserve their hit area while idle so hiding
    the thumb never shifts content or disables native scrolling/dragging. */
-:root {
+/* Resolve derived colors where workspace/seasonal accents are overridden. */
+:root,
+.app-shell,
+.christmas-main {
   --scrollbar-thumb: color-mix(
     in srgb,
     var(--primary) 48%,
