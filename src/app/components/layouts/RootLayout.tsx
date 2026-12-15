@@ -1,3 +1,4 @@
+import { getSnowCapPlacement } from "../../lib/christmasTheme";
 import {
   ChristmasSnow,
   ChristmasStocking,
@@ -124,6 +125,7 @@ export function RootLayout() {
     const Icon = item.icon;
     return (
       <Link
+        data-snow-cap={getSnowCapPlacement()}
         key={item.href}
         to={item.href}
         aria-label={item.name}
@@ -264,6 +266,7 @@ export function RootLayout() {
                 Present
               </p>
               <Link
+                data-snow-cap={getSnowCapPlacement()}
                 to={liveNav.href}
                 aria-label="Open Live Mode"
                 title={isSidebarCollapsed ? "Open Live Mode" : undefined}

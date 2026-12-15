@@ -1,3 +1,4 @@
+import { getSnowCapPlacement } from "../../lib/christmasTheme";
 import * as React from "react";
 
 import { cn } from "./utils";
@@ -6,6 +7,7 @@ function Card({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="card"
+      data-snow-cap={getSnowCapPlacement()}
       className={cn(
         "christmas-snow-card bg-card text-card-foreground flex flex-col gap-6 rounded-xl border shadow-[var(--shadow-card)]",
         className,

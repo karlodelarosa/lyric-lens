@@ -1,3 +1,4 @@
+import { getSnowCapPlacement } from "../../lib/christmasTheme";
 import { useState } from "react";
 import { Link, useLocation } from "react-router";
 import { useAuth } from "@frontend/contexts/AuthContext";
@@ -78,6 +79,7 @@ export function MobileNavigation() {
       {editor ? (
         <>
           <Link
+            data-snow-cap={getSnowCapPlacement()}
             to={returnTo}
             aria-label="Back to Song Library"
             className="flex size-11 shrink-0 items-center justify-center rounded-lg hover:bg-accent"
@@ -89,6 +91,7 @@ export function MobileNavigation() {
       ) : (
         <>
           <Link
+            data-snow-cap={getSnowCapPlacement()}
             to="/songs"
             className="flex min-w-0 items-center gap-2"
             aria-label="Lyric Lens song library"
@@ -141,6 +144,7 @@ export function MobileNavigation() {
                 </p>
                 {group.items.map((item) => (
                   <Link
+                    data-snow-cap={getSnowCapPlacement()}
                     key={item.href}
                     to={item.href}
                     onClick={() => setOpen(false)}
@@ -159,6 +163,7 @@ export function MobileNavigation() {
               </div>
             ))}
             <Link
+              data-snow-cap={getSnowCapPlacement()}
               to={liveNav.href}
               onClick={() => setOpen(false)}
               className="flex min-h-11 items-center gap-3 rounded-lg bg-primary/10 px-3 text-sm font-semibold text-primary"
@@ -169,6 +174,7 @@ export function MobileNavigation() {
             <div className="border-t pt-2">
               {secondaryNavigation.map((item) => (
                 <Link
+                  data-snow-cap={getSnowCapPlacement()}
                   key={item.href}
                   to={item.href}
                   onClick={() => setOpen(false)}
@@ -202,6 +208,7 @@ export function MobileNavigation() {
               </Select>
             )}
             <Link
+              data-snow-cap={getSnowCapPlacement()}
               to="/profile"
               onClick={() => setOpen(false)}
               className="flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm hover:bg-accent"
