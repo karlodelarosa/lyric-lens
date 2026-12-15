@@ -25,13 +25,12 @@
   background-color: var(--christmas-evening);
   --muted-foreground: var(--christmas-content-muted);
 }
-.app-shell[data-christmas="true"]
-  :is([data-slot="button"].bg-primary, nav a.bg-primary),
+.app-shell[data-christmas="true"] :is([data-snow-cap="true"], nav a.bg-primary),
 .app-shell[data-christmas="true"] .christmas-snow-card {
   position: relative;
 }
 .app-shell[data-christmas="true"]
-  :is([data-slot="button"].bg-primary, nav a.bg-primary)::before,
+  :is([data-snow-cap="true"], nav a.bg-primary)::before,
 .app-shell[data-christmas="true"] .christmas-snow-card::before {
   content: "";
   position: absolute;
@@ -46,6 +45,124 @@
   inset: 0 0 auto;
   height: 18px;
   background-image: url("/seasonal/card-snow-cap.svg");
+}
+.christmas-sky {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: relative;
+  height: 88px;
+  margin: 4px 24px 0;
+  color: #d0bd83;
+}
+.christmas-sky-clouds {
+  width: 28%;
+  max-width: 240px;
+  height: 80px;
+  color: var(--christmas-snow);
+}
+.christmas-sky-center {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 32%;
+  max-width: 240px;
+  height: 88px;
+  pointer-events: none;
+}
+.christmas-sky-right {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  width: 30%;
+  gap: 16px;
+}
+.christmas-sky-small-cloud {
+  width: 100px;
+  height: 70px;
+  color: var(--christmas-snow);
+}
+.christmas-moon {
+  position: relative;
+  display: block;
+  z-index: 3;
+  width: 80px;
+  height: 60px;
+  margin: 0;
+  flex-shrink: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 16px;
+  background: transparent;
+  color: #d0bd83;
+  cursor: pointer;
+  transition:
+    color 300ms ease,
+    filter 300ms ease;
+}
+.christmas-moon[aria-pressed="true"] {
+  color: #fff0b5;
+  filter: drop-shadow(0 0 8px rgb(255 230 156 / 55%));
+}
+.christmas-moon[data-celestial="sun"] {
+  color: #b97716;
+}
+.christmas-moon[data-celestial="sun"][aria-pressed="true"] {
+  color: #f2ad32;
+  filter: drop-shadow(0 0 10px rgb(255 199 84 / 65%));
+}
+.christmas-moon:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+}
+.christmas-moon-scene {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.christmas-moon-crescent {
+  transform-origin: 76px 43px;
+}
+.christmas-moon-stars {
+  opacity: 0.75;
+}
+.christmas-moon[aria-pressed="true"] .christmas-moon-stars {
+  opacity: 1;
+}
+@keyframes christmas-moon-sway {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  30% {
+    transform: rotate(-9deg);
+  }
+  65% {
+    transform: rotate(5deg);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-seasonal-motion="on"] .christmas-moon-crescent {
+    animation: christmas-moon-sway 700ms ease-in-out;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .christmas-moon {
+    transition: none;
+  }
+}
+@media (max-width: 639px) {
+  .christmas-sky {
+    height: 72px;
+    margin-inline: 16px;
+  }
+  .christmas-sky-small-cloud {
+    display: none;
+  }
+  .christmas-moon {
+    width: 64px;
+    height: 48px;
+  }
 }
 .christmas-stocking {
   position: absolute;
@@ -72,6 +189,20 @@
   background: var(--christmas-snow);
   opacity: 0;
 }
+.christmas-click-flake {
+  position: fixed;
+  pointer-events: none;
+  z-index: 100;
+  border-radius: 50%;
+  background: #fbfcff;
+  box-shadow: 0 0 2px rgb(164 181 205 / 40%);
+  opacity: 0;
+}
+@media (prefers-reduced-motion: reduce), print {
+  .christmas-click-flake {
+    display: none;
+  }
+}
 @keyframes christmas-snowfall {
   0% {
     transform: translate3d(0, 0, 0);
@@ -86,18 +217,100 @@
     opacity: 0;
   }
 }
+/* Loose flakes fall away while the settled snow cap stays still. */
+@keyframes christmas-button-snowfall {
+  0% {
+    opacity: 0;
+    background-position:
+      10% 0,
+      28% 3px,
+      44% 0,
+      61% 4px,
+      77% 1px,
+      92% 3px;
+  }
+  15% {
+    opacity: 0.9;
+  }
+  65% {
+    opacity: 0.65;
+  }
+  100% {
+    opacity: 0;
+    background-position:
+      14% 29px,
+      24% 42px,
+      49% 34px,
+      58% 46px,
+      82% 38px,
+      89% 31px;
+  }
+}
 @media (prefers-reduced-motion: no-preference) {
+  .app-shell[data-christmas="true"][data-seasonal-motion="on"]
+    :is([data-snow-cap="true"], nav a.bg-primary)::after {
+    content: "";
+    position: absolute;
+    inset: 2px 0 auto;
+    height: 52px;
+    pointer-events: none;
+    z-index: 3;
+    opacity: 0;
+    background-image:
+      radial-gradient(circle, var(--christmas-snow) 50%, transparent 70%),
+      radial-gradient(circle, var(--christmas-snow) 50%, transparent 70%),
+      radial-gradient(circle, var(--christmas-snow) 50%, transparent 70%),
+      radial-gradient(circle, var(--christmas-snow) 50%, transparent 70%),
+      radial-gradient(circle, var(--christmas-snow) 50%, transparent 70%),
+      radial-gradient(circle, var(--christmas-snow) 50%, transparent 70%);
+    background-size:
+      3px 3px,
+      4px 4px,
+      2px 2px,
+      3px 3px,
+      2px 2px,
+      4px 4px;
+    background-repeat: no-repeat;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .app-shell[data-christmas="true"][data-seasonal-motion="on"]
+    :is([data-snow-cap="true"], nav a.bg-primary):not(
+      :disabled,
+      [aria-disabled="true"],
+      [data-disabled]
+    ):focus-visible::after {
+    animation: christmas-button-snowfall 1100ms linear;
+  }
   [data-seasonal-motion="on"] .christmas-snow > span {
     animation: christmas-snowfall var(--snow-duration) var(--snow-delay) linear
       infinite;
   }
 }
+@media (prefers-reduced-motion: no-preference) and (hover: hover) {
+  .app-shell[data-christmas="true"][data-seasonal-motion="on"]
+    :is([data-snow-cap="true"], nav a.bg-primary):not(
+      :disabled,
+      [aria-disabled="true"],
+      [data-disabled]
+    ):hover::after {
+    animation: christmas-button-snowfall 1100ms linear;
+  }
+}
 @media print {
+  .christmas-sky,
+  .christmas-moon {
+    display: none;
+  }
+  .app-shell[data-christmas="true"]
+    :is([data-snow-cap="true"], nav a.bg-primary)::after {
+    display: none;
+  }
   .christmas-snow,
   .christmas-stocking,
   .app-shell[data-christmas="true"]
     :is(
-      [data-slot="button"].bg-primary,
+      [data-snow-cap="true"],
       nav a.bg-primary,
       .christmas-snow-card
     )::before {

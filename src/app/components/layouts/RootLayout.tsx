@@ -1,4 +1,5 @@
 import {
+  ChristmasSky,
   ChristmasSnow,
   ChristmasStocking,
   useChristmasTheme,
@@ -385,6 +386,7 @@ export function RootLayout() {
           )}
         >
           {christmas.active && !isLive && <ChristmasSnow />}
+          {christmas.active && !isLive && <ChristmasSky />}
           <Outlet />
         </main>
       </div>

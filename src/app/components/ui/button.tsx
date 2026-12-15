@@ -51,6 +51,7 @@ function Button({
       data-slot="button"
       className={cn(buttonVariants({ variant, size, className }))}
       {...props}
+      data-snow-cap={(variant ?? "default") === "default" ? "true" : undefined}
     />
   );
 }
