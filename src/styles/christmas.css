@@ -25,33 +25,47 @@
   background-color: var(--christmas-evening);
   --muted-foreground: var(--christmas-content-muted);
 }
-.app-shell[data-christmas="true"] :is(.christmas-snow-button, nav a.bg-primary),
-.app-shell[data-christmas="true"] .christmas-snow-card {
+/* Fixed-proportion SVG drifts taper naturally; never crop a cap in half. */
+.app-shell[data-christmas="true"]
+  :where(.christmas-snow-button, nav a.bg-primary, .christmas-snow-card) {
   position: relative;
+  --snow-cap-images:
+    url("/seasonal/snow-cap.svg"), url("/seasonal/snow-cap-right.svg");
+  --snow-cap-positions: left top, right top;
+  --snow-cap-size: min(82px, 44%) auto;
 }
 .app-shell[data-christmas="true"]
-  :is(.christmas-snow-button, nav a.bg-primary)::before,
-.app-shell[data-christmas="true"] .christmas-snow-card::before {
+  :where(
+    .christmas-snow-button,
+    nav a.bg-primary,
+    .christmas-snow-card
+  )::before {
   content: "";
   position: absolute;
   pointer-events: none;
   z-index: 2;
-  inset: -6px -1px auto;
-  height: 15px;
-  background: url("/seasonal/snow-cap.svg") center / 100% 100% no-repeat;
+  inset: -5px 0 auto;
+  height: 22px;
+  background-image: var(--snow-cap-images);
+  background-position: var(--snow-cap-positions);
+  background-size: var(--snow-cap-size);
+  background-repeat: no-repeat;
+}
+.app-shell[data-christmas="true"] .christmas-snow-card {
+  --snow-cap-size: min(128px, 32%) auto;
 }
 .app-shell[data-christmas="true"] .christmas-snow-card::before {
-  /* Keep the cap visible on cards that clip media or scroll their contents. */
-  inset: 0 0 auto;
-  height: 18px;
-  background-image: url("/seasonal/card-snow-cap.svg");
+  /* Media cards may clip overflow, so their drifts sit inside the top edge. */
+  top: 0;
+  height: 32px;
 }
-/* Each component render chooses one of three static edge placements. */
-.app-shell[data-christmas="true"] [data-snow-cap="left"]::before {
-  clip-path: inset(0 50% 0 0);
+.app-shell[data-christmas="true"] [data-snow-cap="left"] {
+  --snow-cap-images: url("/seasonal/snow-cap.svg");
+  --snow-cap-positions: left top;
 }
-.app-shell[data-christmas="true"] [data-snow-cap="right"]::before {
-  clip-path: inset(0 0 0 50%);
+.app-shell[data-christmas="true"] [data-snow-cap="right"] {
+  --snow-cap-images: url("/seasonal/snow-cap-right.svg");
+  --snow-cap-positions: right top;
 }
 .christmas-stocking {
   position: absolute;
@@ -102,7 +116,7 @@
   .christmas-snow,
   .christmas-stocking,
   .app-shell[data-christmas="true"]
-    :is(
+    :where(
       .christmas-snow-button,
       nav a.bg-primary,
       .christmas-snow-card
