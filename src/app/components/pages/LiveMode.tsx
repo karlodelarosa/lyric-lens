@@ -1034,7 +1034,7 @@ export function LiveMode() {
             className="output-window-button ml-1 h-8 shrink-0 gap-2 px-3 text-xs font-semibold"
           >
             <Monitor className="size-5" />
-            Open output window
+            GO LIVE
             <ArrowRight className="size-4" />
           </Button>
         </div>
