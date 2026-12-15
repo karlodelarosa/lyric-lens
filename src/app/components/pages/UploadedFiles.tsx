@@ -1,4 +1,3 @@
-import { getSnowCapPlacement } from "../../lib/christmasTheme";
 import { useEffect, useMemo, useState } from "react";
 import { useOrganization } from "@frontend/contexts/OrganizationContext";
 import {
@@ -45,10 +44,7 @@ function AssetCard({
   const [previewFailed, setPreviewFailed] = useState(false);
   const Icon = asset.type === "video" ? Film : ImageIcon;
   return (
-    <article
-      data-snow-cap={getSnowCapPlacement()}
-      className="christmas-snow-card overflow-hidden rounded-xl border bg-card"
-    >
+    <article className="christmas-snow-card overflow-hidden rounded-xl border bg-card">
       <div className="flex aspect-video items-center justify-center overflow-hidden border-b bg-muted/50">
         {previewFailed ? (
           <div className="text-center text-muted-foreground">

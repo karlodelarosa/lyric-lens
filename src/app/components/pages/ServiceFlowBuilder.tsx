@@ -1,4 +1,3 @@
-import { getSnowCapPlacement } from "../../lib/christmasTheme";
 import { useDeleteConfirmation } from "../useDeleteConfirmation";
 import { useEffect, useMemo, useRef, useState } from "react";
 
@@ -1201,7 +1200,6 @@ export function ServiceFlowBuilder() {
         )}
         <div className="grid min-h-0 flex-1 gap-3 md:grid-cols-[240px_minmax(0,1fr)] xl:grid-cols-[260px_minmax(0,1fr)]">
           <aside
-            data-snow-cap={getSnowCapPlacement()}
             className="christmas-snow-card flex min-h-0 flex-col rounded-xl border bg-card/60 p-3"
             aria-label="Saved flows"
           >
@@ -1305,7 +1303,6 @@ export function ServiceFlowBuilder() {
             </div>
           </aside>
           <section
-            data-snow-cap={getSnowCapPlacement()}
             className="christmas-snow-card flex min-h-0 min-w-0 flex-col rounded-xl border bg-card/60"
             aria-label="Flow workspace"
           >

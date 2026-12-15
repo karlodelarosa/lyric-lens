@@ -1,4 +1,3 @@
-import { getSnowCapPlacement } from "../../lib/christmasTheme";
 import * as React from "react";
 import { Slot } from "@radix-ui/react-slot";
 import { cva, type VariantProps } from "class-variance-authority";
@@ -50,14 +49,7 @@ function Button({
   return (
     <Comp
       data-slot="button"
-      data-snow-cap={getSnowCapPlacement()}
-      className={cn(
-        buttonVariants({ variant, size, className }),
-        size !== "icon" &&
-          variant !== "ghost" &&
-          variant !== "link" &&
-          "christmas-snow-button",
-      )}
+      className={cn(buttonVariants({ variant, size, className }))}
       {...props}
     />
   );

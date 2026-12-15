@@ -25,12 +25,13 @@
   background-color: var(--christmas-evening);
   --muted-foreground: var(--christmas-content-muted);
 }
-.app-shell[data-christmas="true"] :is(.christmas-snow-button, nav a.bg-primary),
+.app-shell[data-christmas="true"]
+  :is([data-slot="button"].bg-primary, nav a.bg-primary),
 .app-shell[data-christmas="true"] .christmas-snow-card {
   position: relative;
 }
 .app-shell[data-christmas="true"]
-  :is(.christmas-snow-button, nav a.bg-primary)::before,
+  :is([data-slot="button"].bg-primary, nav a.bg-primary)::before,
 .app-shell[data-christmas="true"] .christmas-snow-card::before {
   content: "";
   position: absolute;
@@ -45,13 +46,6 @@
   inset: 0 0 auto;
   height: 18px;
   background-image: url("/seasonal/card-snow-cap.svg");
-}
-/* Each component render chooses one of three static edge placements. */
-.app-shell[data-christmas="true"] [data-snow-cap="left"]::before {
-  clip-path: inset(0 50% 0 0);
-}
-.app-shell[data-christmas="true"] [data-snow-cap="right"]::before {
-  clip-path: inset(0 0 0 50%);
 }
 .christmas-stocking {
   position: absolute;
@@ -103,7 +97,7 @@
   .christmas-stocking,
   .app-shell[data-christmas="true"]
     :is(
-      .christmas-snow-button,
+      [data-slot="button"].bg-primary,
       nav a.bg-primary,
       .christmas-snow-card
     )::before {

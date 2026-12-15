@@ -1,4 +1,3 @@
-import { getSnowCapPlacement } from "../../lib/christmasTheme";
 import { Link } from "react-router";
 import type { Song, useApp } from "../../contexts/AppContext";
 import { buildLiveUrl } from "../../lib/liveStateSync";
@@ -49,10 +48,7 @@ export function SetlistSummaryCard({
       ? format(parseISO(setlist.updatedAt), "MMM d, yyyy")
       : null;
   return (
-    <article
-      data-snow-cap={getSnowCapPlacement()}
-      className="christmas-snow-card flex min-w-0 flex-col rounded-2xl border bg-card/80 p-4 shadow-sm transition-shadow hover:shadow-md"
-    >
+    <article className="christmas-snow-card flex min-w-0 flex-col rounded-2xl border bg-card/80 p-4 shadow-sm transition-shadow hover:shadow-md">
       <header className="mb-3 flex items-start gap-3">
         <div
           title={
