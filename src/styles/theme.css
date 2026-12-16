@@ -545,6 +545,10 @@
 }
 @media (max-width: 767px) {
   .mobile-lyrics-dialog {
+    /* The optimizer can fold translate:none into transform, so also reset
+       Tailwind's independent centering variables for portalled dialogs. */
+    --tw-translate-x: 0px;
+    --tw-translate-y: 0px;
     top: var(--app-viewport-top, 0px);
     left: 0;
     width: 100%;
